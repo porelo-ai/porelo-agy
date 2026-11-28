@@ -2,14 +2,15 @@ name: Build
 
 # Workflows alone build nothing: an action's move is checked by its pull request, and the next push with
 # content builds with it.
+# porelo.yml builds: it moves with the GraalVM pin, and the executable is rebuilt by the new one.
 on:
     push:
         branches: [main]
         tags: ['v*']
-        paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**', 'porelo.yml']
+        paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**']
     pull_request:
         branches: ['**']
-        paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**', 'porelo.yml']
+        paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**']
     workflow_dispatch:
 
 env:

@@ -44,5 +44,6 @@ registered.
 - **The task reaches only what `agy` needs:** its user-info request, `antigravity-unleash.goog`,
   `play.googleapis.com` and its self-updater are refused.
 
-How the sign-in is collected and renewed, the API-key path and the task profile: [in detail](details.md).
-Why it works the way it does: [the decisions](decisions.md).
+- Using it: [sign in, start a task and more](using.md).
+- In detail: [how it works inside](details.md).
+- Why it works the way it does: [the decisions](https://github.com/porelo-ai/porelo-agy/blob/main/doc/decisions.md).

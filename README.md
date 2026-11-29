@@ -36,8 +36,7 @@ It is an adapter, not Porelo: it depends on Porelo's published agent API and wir
 implementation. Google Gemini API-key brokering and Google OAuth/Cloud Code Assist provider
 integration depend on Porelo's published provider contracts.
 
-How the sign-in is collected and renewed, the API-key path and the task profile:
-[doc/details.md](doc/details.md).
+Using it: [doc/using.md](doc/using.md). In detail: [doc/details.md](doc/details.md).
 
 ## More
 

@@ -1,27 +1,57 @@
 # Antigravity CLI adapter in detail
 
-The adapter is discovered through Porelo's published agent protocol. Its package supplies the
-adapter executable and bill of materials; a task image downloads the pinned Antigravity CLI archive
-and verifies its digest before extraction.
+## The package
 
-Google sign-in (`google-sign-in`) is the default provider. Run `porelo vault login agy` for the
-CLI's attended login, or use `--dry-run` to preview it. The extractor reads the consumer sign-in
-from `.gemini/antigravity-cli/antigravity-oauth-token` in the home and collects every OAuth client ID and secret
-of the installed CLI; Porelo's login tries them with the fresh sign-in and keeps the pair that renews
-it, for encrypted host-side renewal. The login wrapper writes `.client-ids` and `.client-secrets` only in
-the throwaway login container; it writes nothing in a brokered task.
+- **The adapter is discovered through Porelo's published agent protocol.** Its package supplies the adapter
+  executable and bill of materials.
+- **A task image downloads the pinned Antigravity CLI archive** and verifies its digest before extraction.
 
-Signed-in tasks use the `cloud-code` dialect through `CLOUD_CODE_URL` and receive only a phantom
-access token in an owner-only `antigravity-oauth-token`, with a far expiry and completed onboarding
-state. No refresh token, ID token or client secret enters the task profile. The firewall refuses
-`www.googleapis.com` (the CLI's non-inference user-info request), `antigravity-unleash.goog`,
-`play.googleapis.com` and the self-updater host.
+## The Google sign-in
 
-The `google` API-key provider remains available explicitly. It uses `GEMINI_API_KEY` and
-`GOOGLE_GEMINI_BASE_URL` with `provider.adds_path: true` and selects Gemini mode in task settings.
-Both paths use phantom credentials; the broker keeps the real credential on the host.
+- **Google sign-in (`google-sign-in`) is the default provider.** `porelo vault login agy` runs the CLI's
+  attended login; `--dry-run` previews it.
+- **The extractor reads the consumer sign-in** from `.gemini/antigravity-cli/antigravity-oauth-token` in the
+  home and collects every OAuth client ID and secret of the installed CLI.
+- **Porelo's login tries them with the fresh sign-in** and keeps the pair that renews it, for encrypted
+  host-side renewal.
+- **The login wrapper writes `.client-ids` and `.client-secrets` only in the throwaway login container**; it
+  writes nothing in a brokered task.
 
-Task profiles use `.gemini/antigravity-cli` in the agent's home for settings, onboarding state and SQLite
-conversation stores, and `.gemini/GEMINI.md` in the agent's home for Porelo's standing instructions.
+## Signed-in tasks
 
-Why it works the way it does: [the decisions](decisions.md).
+- **They use the `cloud-code` dialect** through `CLOUD_CODE_URL`.
+- **They receive only a phantom access token** in an owner-only `antigravity-oauth-token`, with a far expiry
+  and completed onboarding state.
+- **No refresh token, ID token or client secret enters the task profile.**
+
+## The API-key path
+
+- **The `google` API-key provider remains available explicitly.** It uses `GEMINI_API_KEY` and
+  `GOOGLE_GEMINI_BASE_URL` with `provider.adds_path: true` and selects Gemini mode in task settings.
+- **Both paths use phantom credentials**; the broker keeps the real credential on the host.
+
+## What the task reaches
+
+The firewall refuses:
+
+- `www.googleapis.com`, the CLI's non-inference user-info request;
+- `antigravity-unleash.goog`;
+- `play.googleapis.com`;
+- the self-updater host.
+
+## The task profile
+
+- **`.gemini/antigravity-cli` in the agent's home** holds settings, onboarding state and SQLite conversation
+  stores.
+- **`.gemini/GEMINI.md` in the agent's home** holds Porelo's standing instructions.
+
+## Google's terms
+
+- **Google's terms call it a breach** to use third-party software to access the service with Antigravity's
+  sign-in, and say such use may suspend the account.
+- **Porelo does not replace the CLI:** the requests are `agy`'s own, and the broker only keeps the token out
+  of the container.
+- **Whether Google reads that as third-party access is not known.** The API-key path is not touched by it.
+
+Why it works the way it does:
+[the decisions](https://github.com/porelo-ai/porelo-agy/blob/main/doc/decisions.md).

@@ -4,17 +4,46 @@
 
 > **Crazy chicken - just hatched.** Interfaces, formats and even the purpose may change any day. Use it only to try ideas, never to build on.
 
-Adapts [Antigravity CLI](https://github.com/google-antigravity/antigravity-cli) (`agy`) for
-[Porelo](https://github.com/porelo-ai/porelo): in a hardened container, reaching only what it needs,
-with your credential kept on the machine and its work waiting for your review.
+Runs [Antigravity CLI](https://github.com/google-antigravity/antigravity-cli) (`agy`) inside
+[Porelo](https://github.com/porelo-ai/porelo).
+
+- **A hardened container per task**, reaching only what it needs.
+- **Your credential stays on the machine**; the task never holds it.
+- **Its work waits for your review.**
+
+Sign in once with your Google account, then give `agy` a repository to work on:
+
+```
+porelo vault login agy
+porelo project default add <address>
+porelo task start <name> -p default -r <repository> --agent agy
+```
+
+Its documentation: **<https://porelo-ai.github.io/agy/>**.
+
+## Install
+
+Once Porelo's package repository is set up, as Porelo's
+[getting started](https://github.com/porelo-ai/porelo/blob/main/doc/getting-started.md) describes:
+
+```
+sudo apt install porelo-agent-agy      # or: sudo dnf install porelo-agent-agy
+```
+
+## How it works
+
 It is an adapter, not Porelo: it depends on Porelo's published agent API and wire artifacts alone, never on Porelo's
 implementation. Google Gemini API-key brokering and Google OAuth/Cloud Code Assist provider
-integration depend on Porelo's published provider contracts. See [the documentation](doc/index.md),
-[decisions](doc/decisions.md) and [the issues](https://github.com/porelo-ai/porelo-agy/issues).
+integration depend on Porelo's published provider contracts.
+
+How the sign-in is collected and renewed, the API-key path and the task profile:
+[doc/details.md](doc/details.md).
 
 ## More
 
+- [build.md](build.md) - building the package, building it in a task, and the attended sign-in acceptance.
 - [CONTRIBUTING.md](CONTRIBUTING.md) - how to change it, and [SECURITY.md](SECURITY.md) - how to report a vulnerability.
+- [doc/decisions.md](doc/decisions.md) - why it works the way it does, and [the issues](https://github.com/porelo-ai/porelo-agy/issues).
 
 ## Licence
 

@@ -2,4 +2,5 @@ site_name: Antigravity CLI adapter
 docs_dir: doc
 nav:
     - Overview: index.md
+    - In detail: details.md
     - Decisions: decisions.md

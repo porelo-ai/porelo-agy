@@ -12,6 +12,12 @@ on:
         branches: ['**']
         paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**']
     workflow_dispatch:
+        inputs:
+            # On main only: the build job alone, with no tests and no checks, publishing the snapshot.
+            publish_only:
+                description: Publish a snapshot from main without any tests
+                type: boolean
+                default: false
 
 env:
     # On a tag -P!standard,!forge,!upstream: no snapshot repository, so a release is built from releases only. The
@@ -20,6 +26,8 @@ env:
     MAVEN_ARGS: ${{ startsWith(github.ref, 'refs/tags/v') && '-P!standard,!forge,!upstream' || '-U' }}
     MAVEN_SNAPSHOTS_URL: ${{ vars.MAVEN_SNAPSHOTS_URL }}
     MAVEN_UPSTREAM_SNAPSHOTS_URL: ${{ vars.MAVEN_UPSTREAM_SNAPSHOTS_URL }}
+    # 'true' for a dispatch on main with publish_only; on any other branch the input changes nothing.
+    PUBLISH_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_only && github.ref == 'refs/heads/main' }}
 permissions:
     contents: read
 concurrency:
@@ -52,14 +60,17 @@ jobs:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
               uses: ./.github/actions/pinned-jdk
             - name: Unit tests and document guards
+              if: env.PUBLISH_ONLY != 'true'
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
               run: ./mvnw -B -s settings.xml verify
             - name: Resolve the shared tooling
+              if: env.PUBLISH_ONLY != 'true'
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
               run: ./mvnw -B -q -Pci-tools -s settings.xml dependency:build-classpath -Dmdep.outputFile=target/cp.txt
             - name: Shared rules, citations, documentation and workflow pins
+              if: env.PUBLISH_ONLY != 'true'
               run: |
                   set -eu
                   java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-shared AGENTS.md .editorconfig
@@ -95,6 +106,7 @@ jobs:
             # The job's token on GitHub, so its API answers the check; empty elsewhere, since a forge's runner puts
             # its own token into GITHUB_TOKEN for every step, and the check would hand it to GitHub.
             - name: The publisher digest agrees with the pin
+              if: env.PUBLISH_ONLY != 'true'
               env:
                   GITHUB_TOKEN: ${{ github.server_url == 'https://github.com' && github.token || '' }}
               run: |
@@ -122,7 +134,8 @@ jobs:
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
               run: |
-                  ./mvnw -B -s settings.xml -Pnative,dist verify -Dagent.snapshot.run=${{ github.run_number }}
+                  ./mvnw -B -s settings.xml -Pnative,dist verify -Dagent.snapshot.run=${{ github.run_number }} \
+                      ${{ env.PUBLISH_ONLY == 'true' && '-DskipTests' || '' }}
             # For the release job, which runs only where PORELO_PUBLISH is true; the action refuses every server but
             # GitHub's.
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -139,12 +152,12 @@ jobs:
             # actions refuse every other server, the Actions cache answers on both. Keyed by the run, so a leg never
             # installs another run's, and by the attempt, so a full re-run saves what it rebuilt.
             - name: The packages for this run's legs
-              if: "!(vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main')"
+              if: "!(vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main') && env.PUBLISH_ONLY != 'true'"
               run: |
                   mkdir -p candidate
                   cp target/*.deb target/*.rpm target/*.cdx.json candidate/
 
-            - if: "!(vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main')"
+            - if: "!(vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main') && env.PUBLISH_ONLY != 'true'"
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: candidate
@@ -152,19 +165,20 @@ jobs:
 
             # Only main and a tag v<version> publish, and a run that publishes nothing says so rather than skipping silently.
             - name: Not publishing
-              if: "!(vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))"
+              if: "!(vars.PORELO_PUBLISH == 'true' && ((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) || env.PUBLISH_ONLY == 'true'))"
               env:
                   EVENT: ${{ github.event_name }}
                   REF: ${{ github.ref }}
               run: |
                   echo "Not publishing. This run is '$EVENT' on '$REF',"
-                  echo "and only a push to main or a tag v<version> publishes, on a forge whose PORELO_PUBLISH is true. The packages were built and tested here;"
+                  echo "and only a push to main, a dispatch on main with publish_only or a tag v<version> publishes,"
+                  echo "on a forge whose PORELO_PUBLISH is true. The packages were built and tested here;"
                   echo "and are kept with this run for its acceptance legs; nothing reached Artifactory, so"
                   echo "'apt' will still offer whatever was published last."
 
             - name: Which channel
               id: channel
-              if: vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+              if: vars.PORELO_PUBLISH == 'true' && ((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) || env.PUBLISH_ONLY == 'true')
               run: |
                   set -eu
                   VERSION="$(sed -n 's|^    <version>\(.*\)</version>$|\1|p' pom.xml | head -1)"
@@ -200,7 +214,7 @@ jobs:
                       --requires org.fuin.porelo:porelo-release
 
             - name: Publish the packages
-              if: vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+              if: vars.PORELO_PUBLISH == 'true' && (github.event_name == 'push' || env.PUBLISH_ONLY == 'true') && github.ref == 'refs/heads/main'
               env:
                   JF_URL: ${{ vars.JF_URL }}
                   JF_ACCESS_TOKEN: ${{ secrets.JF_ACCESS_TOKEN }}
@@ -225,7 +239,7 @@ jobs:
                   art_put "target/porelo-agent-agy.cdx.json" "porelo-dist-rpm/${CHANNEL}/"
 
             - name: The package is indexed, not merely stored
-              if: vars.PORELO_PUBLISH == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+              if: vars.PORELO_PUBLISH == 'true' && (github.event_name == 'push' || env.PUBLISH_ONLY == 'true') && github.ref == 'refs/heads/main'
               env:
                   JF_URL: ${{ vars.JF_URL }}
                   CHANNEL: ${{ steps.channel.outputs.channel }}
@@ -294,7 +308,7 @@ jobs:
         # the forge.
         if: >-
             !cancelled() && needs.build.result == 'success' && needs.proof.outputs.proven != 'yes'
-            && (github.event_name == 'workflow_dispatch'
+            && ((github.event_name == 'workflow_dispatch' && !(inputs.publish_only && github.ref == 'refs/heads/main'))
             || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))))
 
         strategy:

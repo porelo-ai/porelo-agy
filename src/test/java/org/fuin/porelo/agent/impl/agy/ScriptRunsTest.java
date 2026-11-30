@@ -9,8 +9,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Tests for {@link WorkflowSteps}, which the tests of workflow steps run their scripts through. */
-class WorkflowStepsTest {
+/** Tests for {@link ScriptRuns}, which the tests of scripts run them through. */
+class ScriptRunsTest {
 
     @Test
     void aStepThatHangsFailsAtTheLimitInsteadOfHoldingTheSuite(@TempDir final Path dir) {
@@ -19,7 +19,7 @@ class WorkflowStepsTest {
         // build's own limit, and say nothing about which step it was.
         final Duration limit = Duration.ofSeconds(2);
         final long started = System.nanoTime();
-        assertThatThrownBy(() -> WorkflowSteps.run("sleep 20\n", dir, Map.of(), limit))
+        assertThatThrownBy(() -> ScriptRuns.run("sleep 20\n", dir, Map.of(), limit))
                 .as("a step sleeping past its limit")
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("the step ends within");
@@ -31,12 +31,12 @@ class WorkflowStepsTest {
     @Test
     void aStepThatEndsGivesItsExitAndOutput(@TempDir final Path dir) throws Exception {
 
-        final WorkflowSteps.Run run =
-                WorkflowSteps.run(
+        final ScriptRuns.Run run =
+                ScriptRuns.run(
                         "echo \"out $NAME\"; echo err >&2; exit 3\n",
                         dir,
                         Map.of("NAME", "x"),
-                        WorkflowSteps.LIMIT);
+                        ScriptRuns.LIMIT);
         assertThat(run.exit()).as("the script's exit").isEqualTo(3);
         assertThat(run.output()).as("both streams").contains("out x").contains("err");
     }

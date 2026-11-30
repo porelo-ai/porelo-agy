@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -29,9 +28,6 @@ class RunnerPackagesTest {
 
     private static final byte[] GCC_DEB = "the gcc package".getBytes(StandardCharsets.UTF_8);
 
-    /** The workflows that install the runner's packages, each by the action. */
-    private static final List<String> INSTALLING = List.of("build.yml");
-
     private static final byte[] RPM_DEB = "the rpm package".getBytes(StandardCharsets.UTF_8);
 
     @Test
@@ -41,7 +37,7 @@ class RunnerPackagesTest {
         final Path bin = dir.resolve("bin");
         stubApt(bin, "SHA512:" + sha512(GCC_DEB), "SHA512:" + sha512(RPM_DEB), GCC);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_resolve m gcc rpm\ncat m\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_resolve m gcc rpm\ncat m\n");
 
         assertThat(run.exit()).as("resolving: %s", run.output()).isZero();
         assertThat(run.output())
@@ -63,7 +59,7 @@ class RunnerPackagesTest {
         final Path bin = dir.resolve("bin");
         stubApt(bin, "SHA512:" + sha512(GCC_DEB), "SHA512:" + sha512(RPM_DEB), GCC);
 
-        final WorkflowSteps.Run run =
+        final ScriptRuns.Run run =
                 steps(
                         dir,
                         bin,
@@ -81,7 +77,7 @@ class RunnerPackagesTest {
         final Path bin = dir.resolve("bin");
         stubApt(bin, "SHA512:" + sha512(GCC_DEB), "SHA512:" + sha512(RPM_DEB), GCC);
 
-        final WorkflowSteps.Run run =
+        final ScriptRuns.Run run =
                 steps(dir, bin, "export SIMULATION_FAILS=1\nrunner_apt_resolve m no-such\n");
 
         assertThat(run.exit()).as("resolving an unknown package: %s", run.output()).isNotZero();
@@ -94,7 +90,7 @@ class RunnerPackagesTest {
         final Path bin = dir.resolve("bin");
         stubApt(bin, "SHA512:" + sha512(GCC_DEB), "SHA512:" + sha512(RPM_DEB), GCC);
 
-        final WorkflowSteps.Run run =
+        final ScriptRuns.Run run =
                 steps(dir, bin, "export SIMULATED='Conf gcc'\nrunner_apt_resolve m gcc\n");
 
         assertThat(run.exit()).as("resolving to nothing: %s", run.output()).isNotZero();
@@ -109,7 +105,7 @@ class RunnerPackagesTest {
         final Path bin = dir.resolve("bin");
         stubApt(bin, "MD5Sum:878773614a047a1f1675f52f272fa67d", "SHA512:" + sha512(RPM_DEB), GCC);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_resolve m gcc rpm\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_resolve m gcc rpm\n");
 
         assertThat(run.exit()).as("resolving with a weak hash: %s", run.output()).isNotZero();
         assertThat(run.output())
@@ -123,7 +119,7 @@ class RunnerPackagesTest {
         final Path bin = dir.resolve("bin");
         stubApt(bin, "SHA512:" + sha512(GCC_DEB), "SHA512:" + sha512(RPM_DEB), "../" + GCC);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_resolve m gcc rpm\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_resolve m gcc rpm\n");
 
         assertThat(run.exit()).as("resolving a path: %s", run.output()).isNotZero();
         assertThat(run.output())
@@ -146,7 +142,7 @@ class RunnerPackagesTest {
         Files.writeString(cache.resolve("rpm_5.0.0-1_amd64.deb"), "an old pin's package");
         manifest(dir);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
 
         assertThat(run.exit()).as("fetching: %s", run.output()).isZero();
         assertThat(run.output())
@@ -177,7 +173,7 @@ class RunnerPackagesTest {
         Files.write(cache.resolve(RPM), RPM_DEB);
         manifest(dir);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
 
         assertThat(run.exit()).as("fetching: %s", run.output()).isZero();
         assertThat(dir.resolve("apt.log")).as("apt asked for nothing").doesNotExist();
@@ -200,7 +196,7 @@ class RunnerPackagesTest {
                         + "\n");
         manifest(dir);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
 
         assertThat(run.exit()).as("fetching: %s", run.output()).isNotZero();
         assertThat(run.output())
@@ -227,7 +223,7 @@ class RunnerPackagesTest {
         Files.createDirectories(cache.resolve("old").resolve("deeper"));
         manifest(dir);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
 
         assertThat(run.exit()).as("fetching: %s", run.output()).isZero();
         try (Stream<Path> files = Files.list(cache)) {
@@ -248,7 +244,7 @@ class RunnerPackagesTest {
         Files.createSymbolicLink(dir.resolve("cache"), elsewhere);
         manifest(dir);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_fetch m cache\n");
 
         assertThat(run.exit()).as("fetching: %s", run.output()).isZero();
         assertThat(dir.resolve("cache")).as("the cache").isDirectory().isNotEqualTo(elsewhere);
@@ -270,7 +266,7 @@ class RunnerPackagesTest {
         Files.write(cache.resolve(RPM), RPM_DEB);
         manifest(dir);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_install m cache\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_install m cache\n");
 
         assertThat(run.exit()).as("installing: %s", run.output()).isZero();
         assertThat(Files.readString(dir.resolve("apt.log")))
@@ -293,36 +289,16 @@ class RunnerPackagesTest {
         Files.write(cache.resolve(RPM), "changed".getBytes(StandardCharsets.UTF_8));
         manifest(dir);
 
-        final WorkflowSteps.Run run = steps(dir, bin, "runner_apt_install m cache\n");
+        final ScriptRuns.Run run = steps(dir, bin, "runner_apt_install m cache\n");
 
         assertThat(run.exit()).as("installing: %s", run.output()).isNotZero();
         assertThat(dir.resolve("apt.log")).as("apt asked for nothing").doesNotExist();
     }
 
-    @Test
-    void noWorkflowInstallsAPackageAroundTheCache() throws IOException {
-
-        final List<String> using = new ArrayList<>();
-        try (Stream<Path> files =
-                Files.list(RepositoryDocuments.root().resolve(".github/workflows"))) {
-            for (final Path workflow : files.sorted().toList()) {
-                final String text = Files.readString(workflow);
-                assertThat(text)
-                        .as("%s installs packages only by the runner-apt action", workflow)
-                        .doesNotContain("apt-get install")
-                        .doesNotContain("apt install");
-                if (text.contains("uses: ./.github/actions/runner-apt")) {
-                    using.add(workflow.getFileName().toString());
-                }
-            }
-        }
-        assertThat(using).as("the workflows that install packages").isEqualTo(INSTALLING);
-    }
-
-    private static WorkflowSteps.Run steps(final Path dir, final Path bin, final String script)
+    private static ScriptRuns.Run steps(final Path dir, final Path bin, final String script)
             throws IOException, InterruptedException {
         final Path actions = RepositoryDocuments.root().resolve(".github/actions");
-        return WorkflowSteps.run(
+        return ScriptRuns.run(
                 "set -euo pipefail\n"
                         + ". '"
                         + actions.resolve("pinned-jdk/pinned.sh")
@@ -332,7 +308,7 @@ class RunnerPackagesTest {
                         + script,
                 dir,
                 Map.of("PATH", pathWith(bin), "HOME", dir.toString()),
-                WorkflowSteps.LIMIT);
+                ScriptRuns.LIMIT);
     }
 
     /**

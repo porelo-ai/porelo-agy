@@ -47,7 +47,7 @@ class DocumentTestsTaggedTest {
                 .anySatisfy(
                         file ->
                                 assertThat(file.getFileName())
-                                        .hasToString("WorkflowRulesTest.java"));
+                                        .hasToString("UpstreamSnapshotsTest.java"));
         assertThat(untagged).as("tests that read a document without %s", TAG).isEmpty();
     }
 

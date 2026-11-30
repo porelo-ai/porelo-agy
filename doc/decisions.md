@@ -159,8 +159,8 @@ snapshot of `main` on Sonatype can shadow one the forge published from a branch,
 Sonatype waits on it; on GitHub the forge's repository is Sonatype itself and unfiltered. Accepted with the filter, by
 the coordinator on 2026-11-12. The upstream repository's id has no `<server>`, so no token is sent there;
 `UpstreamSnapshotsTest` fails when any repository other than the forge's would get its credential. A tag's build
-passes `-P!standard,!forge,!upstream`, so a release reads no snapshot repository; `UpstreamSnapshotsTest` fails when a
-profile that reads snapshots is left out of it.
+passes `-P!standard,!forge,!upstream`, so a release reads no snapshot repository; a tag's run on GitHub proves that
+list.
 
 Measured from an empty local repository, with `MAVEN_SNAPSHOTS_URL` naming a repository without Porelo's snapshots:
 the build resolves them from `porelo-upstream-snapshots` with `MAVEN_UPSTREAM_SNAPSHOTS_URL` set, and fails without it

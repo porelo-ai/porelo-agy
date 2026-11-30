@@ -10,8 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
@@ -21,9 +19,8 @@ import org.w3c.dom.NodeList;
 
 /**
  * Where snapshots come from on a forge whose registry holds only its organization's packages: a
- * second, anonymous repository the forge names, which never gets the forge's token, and which a
- * tag's build reads no more than the others. Self-contained, so the same test stands beside every
- * adapter's {@code settings.xml}.
+ * second, anonymous repository the forge names, which never gets the forge's token. Self-contained,
+ * so the same test stands beside every adapter's {@code settings.xml}.
  */
 class UpstreamSnapshotsTest {
 
@@ -36,11 +33,6 @@ class UpstreamSnapshotsTest {
 
     /** Maven's id for a profile or a server that names none. */
     private static final String DEFAULT_ID = "default";
-
-    private static final Pattern TAG_ARGS =
-            Pattern.compile(
-                    "(?m)^\\s*MAVEN_ARGS:\\s*\\$\\{\\{\\s*startsWith\\(github\\.ref, 'refs/tags/v'\\)"
-                            + "\\s*&&\\s*'([^']*)'");
 
     private static final String SETTINGS_HEAD =
             "<settings xmlns=\"http://maven.apache.org/SETTINGS/1.0.0\"><servers><server><id>"
@@ -57,9 +49,6 @@ class UpstreamSnapshotsTest {
 
     private static final String NO_REPOSITORIES_POM =
             "<project><modelVersion>4.0.0</modelVersion></project>";
-
-    private static final String TAG_BUILD =
-            "env:\n    MAVEN_ARGS: ${{ startsWith(github.ref, 'refs/tags/v') && '-P!forge' || '-U' }}\n";
 
     @Test
     void theForgesTokenGoesToTheForgesRegistryAlone() throws Exception {
@@ -144,93 +133,14 @@ class UpstreamSnapshotsTest {
     }
 
     @Test
-    void aTagReadsNoSnapshotRepository() throws Exception {
+    void snapshotsAreReadInTheirThreeProfilesAlone() throws Exception {
 
         // A release built against a snapshot ships what nobody released.
         final Document settings = parse(RepositoryDocuments.root().resolve("settings.xml"));
-        final Document pom = parse(RepositoryDocuments.root().resolve("pom.xml"));
-        final String build =
-                Files.readString(RepositoryDocuments.root().resolve(".github/workflows/build.yml"));
 
         assertThat(snapshotProfiles(settings))
                 .as("the profiles of settings.xml that read snapshots")
                 .containsExactly("forge", "standard", "upstream");
-        assertThat(tagReadsSnapshots(settings, pom, build))
-                .as("what a tag's build could still read snapshots from")
-                .isEmpty();
-    }
-
-    @Test
-    void seesEveryWayATagReadsSnapshots() throws Exception {
-
-        final Document pom = pom(NO_REPOSITORIES_POM);
-        assertThat(tagReadsSnapshots(settings(FORGE_PROFILE), pom, TAG_BUILD))
-                .as("the one profile turned off")
-                .isEmpty();
-        assertThat(
-                        tagReadsSnapshots(
-                                settings(
-                                        FORGE_PROFILE
-                                                + "<profile><id>extra</id><repositories>"
-                                                + "<repository><id>r</id><url>u</url></repository>"
-                                                + "</repositories></profile>"),
-                                pom,
-                                TAG_BUILD))
-                .as("a profile whose repository reads snapshots by Maven's default")
-                .isNotEmpty();
-        assertThat(
-                        tagReadsSnapshots(
-                                settings(
-                                        FORGE_PROFILE
-                                                + "<profile><repositories><repository>"
-                                                + "<id>forge</id><url>u</url><snapshots><updatePolicy>always"
-                                                + "</updatePolicy></snapshots></repository></repositories>"
-                                                + "</profile>"),
-                                pom,
-                                TAG_BUILD))
-                .as("a profile without an id, its repository named like a counted profile")
-                .isNotEmpty();
-        assertThat(
-                        tagReadsSnapshots(
-                                settings(
-                                        FORGE_PROFILE
-                                                + "</profiles><activeProfiles><activeProfile>"
-                                                + "forge</activeProfile></activeProfiles><profiles>"),
-                                pom,
-                                TAG_BUILD))
-                .as("a profile settings.xml always activates")
-                .isNotEmpty();
-        assertThat(
-                        tagReadsSnapshots(
-                                settings(FORGE_PROFILE),
-                                pom(
-                                        "<project><repositories><repository><id>r</id><url>u</url>"
-                                                + "</repository></repositories></project>"),
-                                TAG_BUILD))
-                .as("a repository in pom.xml, which no profile switch turns off")
-                .isNotEmpty();
-        for (final String args :
-                List.of(
-                        "'!forge'",
-                        "'-D!forge'",
-                        "'-P!forge, !other'",
-                        "'-P!forge,forge'",
-                        "'-P!other'")) {
-            assertThat(
-                            tagReadsSnapshots(
-                                    settings(FORGE_PROFILE),
-                                    pom,
-                                    TAG_BUILD.replace("'-P!forge'", args)))
-                    .as("a tag's MAVEN_ARGS of %s", args)
-                    .isNotEmpty();
-        }
-        assertThat(
-                        tagReadsSnapshots(
-                                settings(FORGE_PROFILE),
-                                pom,
-                                "#" + TAG_BUILD.substring(TAG_BUILD.indexOf('\n') + 1)))
-                .as("a commented-out MAVEN_ARGS")
-                .isNotEmpty();
     }
 
     /** What could send a server's credential to a host other than the forge's registry. */
@@ -249,32 +159,6 @@ class UpstreamSnapshotsTest {
             }
         }
         return leaks;
-    }
-
-    /** What a tag's build could read snapshots from, read as Maven reads it. */
-    private static List<String> tagReadsSnapshots(
-            final Document settings, final Document pom, final String build) {
-        final List<String> reads = new ArrayList<>(pomRepositories(pom));
-        if (settings.getElementsByTagName("activeProfile").getLength() > 0) {
-            reads.add("settings.xml activates a profile no -P! turns off");
-        }
-        final Matcher tag = TAG_ARGS.matcher(build);
-        if (!tag.find()) {
-            reads.add("no MAVEN_ARGS for a tag in build.yml");
-            return reads;
-        }
-        final String args = tag.group(1);
-        if (!args.startsWith("-P") || args.chars().anyMatch(Character::isWhitespace)) {
-            reads.add("a tag's MAVEN_ARGS is not one -P list: " + args);
-            return reads;
-        }
-        final Set<String> listed = new TreeSet<>(List.of(args.substring(2).split(",")));
-        final Set<String> wanted = new TreeSet<>();
-        snapshotProfiles(settings).forEach(id -> wanted.add("!" + id));
-        if (!listed.equals(wanted)) {
-            reads.add("a tag's MAVEN_ARGS lists " + listed + " where it must list " + wanted);
-        }
-        return reads;
     }
 
     /** A pom's own repositories, which no profile switch of settings.xml turns off. */

@@ -5,6 +5,8 @@
 # The token reaches each curl call as its config on standard input ('-K -'), never in a file and never on a
 # command line: neither 'set -x' nor /proc/<pid>/cmdline shows it, and nothing is left on the runner's disk.
 
+. "${BASH_SOURCE[0]%/*}/../actions/porelo-fetch/pinned.sh" || return 1
+
 # Refuses to go on without the token, before any call is made.
 art_login() {
     # ':+set' so that a trace shows the word, not the token.
@@ -14,13 +16,21 @@ art_login() {
     fi
 }
 
-# art_curl ARGS...: curl with the token's header on standard input. Tracing is off while the token is printed.
+# art_curl ARGS...: curl with the token's header on standard input, tried again by the rule of pinned_retry. Tracing
+# is off while the token is printed.
 art_curl() {
     case $- in *x*) art_trace=1; set +x ;; *) art_trace=0 ;; esac
-    printf 'header = "Authorization: Bearer %s"\n' "$JF_ACCESS_TOKEN" | curl -fsS --retry 5 --retry-all-errors -K - "$@"
+    # A statement of its own, never a condition: pinned_retry asks for that of a function.
+    pinned_retry --attempt "${ART_ATTEMPT:-600}" "Artifactory" art_attempt "$@"
     art_status=$?
     [ "$art_trace" = 0 ] || set -x
     return "$art_status"
+}
+
+# One attempt; the header is printed anew each time, since a standard input is spent after the first.
+art_attempt() {
+    printf 'header = "Authorization: Bearer %s"\n' "$JF_ACCESS_TOKEN" |
+        curl -fsS --connect-timeout 30 --speed-limit 1024 --speed-time 60 -K - "$@"
 }
 
 # art_put FILE TARGET [PROPERTIES]: uploads FILE to TARGET, a path in a repository; a TARGET ending in '/' takes

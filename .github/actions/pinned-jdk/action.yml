@@ -5,7 +5,7 @@
 #
 # Bootstrapped from the runner's own Java 25 (JAVA_HOME_25_X64), which only runs porelo-machines;
 # nothing it compiles is published. Needs the repository checked out. The download is kept by its digest and tried
-# again by the one rule of pinned.sh, copied unchanged from porelo-buildtools (its doc/pinned-downloads.md).
+# again by the one rule of porelo-fetch/pinned.sh, copied unchanged from porelo-buildtools (its doc/pinned-downloads.md).
 name: Pinned GraalVM
 description: Installs the GraalVM Porelo pins, checked against its digest, as JAVA_HOME for the rest of the job.
 outputs:
@@ -42,7 +42,7 @@ runs:
         - shell: bash
           run: touch "$RUNNER_TEMP/maven-cache-restored"
 
-        # The wrapper's Maven, fetched once per pin: without it every job fetches it with one unretried download.
+        # The wrapper's Maven, fetched once per pin.
         - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
           with:
               path: ~/.m2/wrapper
@@ -53,15 +53,13 @@ runs:
           shell: bash
           run: |
               set -eu
-              . "$GITHUB_ACTION_PATH/pinned.sh"
+              . "$GITHUB_ACTION_PATH/../porelo-fetch/pinned.sh"
               if [ -z "${JAVA_HOME_25_X64:-}" ]; then
                   echo "::error::this runner has no Java 25 to install the pinned GraalVM with (JAVA_HOME_25_X64)"
                   exit 1
               fi
               export JAVA_HOME="$JAVA_HOME_25_X64"
-              # The wrapper fetches its Maven once, checks it against distributionSha256Sum and installs it only
-              # whole, so asking it again after a failed fetch is a retry; a cached one answers at once.
-              pinned_retry "the wrapper's Maven" ./mvnw -B -q --version >/dev/null
+              bash "$GITHUB_ACTION_PATH/../porelo-fetch/wrapper-dist.sh" maven
               # MAVEN_ARGS, where the workflow sets it, says -U or -P!standard,!forge,!upstream.
               # MAVEN_SNAPSHOTS_URL and MAVEN_UPSTREAM_SNAPSHOTS_URL from the workflow and
               # PORELO_PACKAGES_READ_TOKEN from this step say where snapshots come from.

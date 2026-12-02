@@ -1,0 +1,78 @@
+# Every outside host the Build, its tests and the update workflow fetch from, and how each fetch is made.
+hosts:
+  # The Antigravity CLI, fetched into the task image by Porelo's image build and named by the agent definition, which
+  # holds its digest. The pinned GraalVM comes from here too, through porelo-machines, whose pin and second copy are
+  # porelo-buildtools' own.
+  - host: github.com
+    kind: file
+    mechanism: pinned_fetch
+    pins:
+      - definition: .
+        file: target/classes/agent/agy.yaml
+
+  # The Maven wrapper's distribution, placed by the pinned-jdk action before the wrapper asks for it.
+  - host: repo.maven.apache.org
+    kind: file
+    mechanism: pinned_fetch
+    pins:
+      - file: .mvn/wrapper/maven-wrapper.properties
+        url: distributionUrl
+        sha256: distributionSha256Sum
+
+  # Maven's releases and Porelo's snapshots, read by every Maven call under the limits of .mvn/jvm.config.
+  - host: repo.maven.apache.org
+    kind: registry
+    mechanism: none
+    reason: GitHub's cache holds what a build resolved; no second source exists.
+  - host: central.sonatype.com
+    kind: registry
+    mechanism: none
+    reason: GitHub's cache holds what a build resolved; no second source exists.
+
+  # The runner's packages: the mirrors porelo-packages asks in order, none of them on a cache hit.
+  - host: azure.archive.ubuntu.com
+    kind: package
+    mechanism: porelo-packages
+  - host: archive.ubuntu.com
+    kind: package
+    mechanism: porelo-packages
+  - host: mirrors.edge.kernel.org
+    kind: package
+    mechanism: porelo-packages
+  - host: ftp.fau.de
+    kind: package
+    mechanism: porelo-packages
+
+  # The publisher's own answer asked by check-pin and upstream-version, and the update workflow's requests.
+  - host: api.github.com
+    kind: api
+    mechanism: none
+    reason: The publisher's own answer and the forge's own state; a copy could not vouch for either.
+
+  # The uploads of the Publish steps and the read of the index, tried again by artifactory.sh and the Build.
+  - host: fuinorg.jfrog.io
+    kind: api
+    mechanism: pinned_retry
+
+  # Porelo's own packages, which an acceptance leg installs from there.
+  - host: fuinorg.jfrog.io
+    kind: package
+    mechanism: none
+    reason: No second copy, by decision.
+
+  # The base of the task image porelo.yml describes; Porelo's image build fetches it, nothing here does.
+  - host: docker.io
+    kind: image
+    mechanism: none
+    reason: Porelo itself pulls the task image's base and asks no second source; a copy would never be read.
+
+check:
+  - .github/scripts
+
+exempt:
+  - file: porelo.yml
+    reason: A task image's lines cannot copy the checkout, so they cannot call the shared scripts.
+  - file: .github/scripts/artifactory.sh
+    reason: Its curl runs inside the function pinned_retry is handed.
+  - file: .github/scripts/package-list.sh
+    reason: Its apt-get install only simulates; nothing is fetched.

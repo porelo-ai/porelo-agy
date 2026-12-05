@@ -1,8 +1,8 @@
 package org.fuin.porelo.agent.impl.agy;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.fuin.porelo.agent.impl.agy.PackageVersionCheck.newest;
-import static org.fuin.porelo.agent.impl.agy.PackageVersionCheck.run;
+import static org.fuin.porelo.agent.impl.agy.BuiltPackages.newest;
+import static org.fuin.porelo.agent.impl.agy.BuiltPackages.run;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  * speaks and refuses an agent that describes another, older or newer, so the packages require
  * exactly the API's {@code AgentContracts.AGENT} version. A package that allows another installs
  * beside a Porelo that refuses it at the first task. Run by the {@code dist} profile after jdeb and
- * the rpm plugin, like {@link PackageVersionCheck}.
+ * the rpm plugin.
  */
 class PackageProtocolCheck {
 
@@ -46,6 +46,9 @@ class PackageProtocolCheck {
         assertThat(depends.stream().filter(relation -> relation.startsWith(PROTOCOL)))
                 .as("no other relation on %s in %s", PROTOCOL, deb)
                 .hasSize(1);
+        assertThat(depends)
+                .as("older hosts lack the Google Gemini provider and broker path support")
+                .contains("porelo (>= " + minimumPorelo() + ")");
     }
 
     @Test
@@ -68,5 +71,14 @@ class PackageProtocolCheck {
         assertThat(requires.stream().filter(line -> line.startsWith(PROTOCOL)))
                 .as("no other requirement on %s in %s", PROTOCOL, rpm)
                 .hasSize(1);
+        assertThat(requires)
+                .as("rpm must refuse a host that lacks the Google Gemini provider and broker path")
+                .contains("porelo >= " + minimumPorelo());
+    }
+
+    private static String minimumPorelo() {
+        final String version = System.getProperty("porelo.minimum.version", "");
+        assertThat(version).as("the host compatibility floor is passed by the build").isNotBlank();
+        return version;
     }
 }

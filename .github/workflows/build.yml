@@ -167,6 +167,8 @@ jobs:
               with:
                   packages: ${{ steps.tools.outputs.missing }}
 
+            # Not -DskipTests: that also skips NativeCpuCheck, check-linkage, check-package-version and the package
+            # checks, the checks that need the binary and the packages it is packed into; only publish_only skips them.
             - name: Native binary, protocol and packages
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}

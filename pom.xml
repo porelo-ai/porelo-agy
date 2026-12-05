@@ -60,6 +60,9 @@
 
         <package.glibc.floor>2.34</package.glibc.floor>
         <package.zlib.floor>1.2.2</package.zlib.floor>
+        <!-- The oldest system supported, Debian 13's glibc: a floor above it drops that system,
+             so check-linkage refuses it. -->
+        <package.glibc.ceiling>2.41</package.glibc.ceiling>
 
         <!-- The Porelo this adapter works with: Porelo's package provides porelo-agent-protocol
              at the agent contract version it speaks, and Porelo refuses an agent that describes
@@ -244,68 +247,6 @@
                         </executions>
                     </plugin>
 
-                    <plugin>
-                        <groupId>org.codehaus.mojo</groupId>
-                        <artifactId>exec-maven-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>record-the-fetched-agy</id>
-                                <phase>package</phase>
-                                <goals><goal>exec</goal></goals>
-                                <configuration>
-                                    <executable>${java.home}/bin/java</executable>
-                                    <includePluginDependencies>true</includePluginDependencies>
-                                    <arguments>
-                                        <argument>-classpath</argument>
-                                        <classpath/>
-                                        <argument>org.fuin.porelo.release.Main</argument>
-                                        <argument>add-fetched-cli</argument>
-                                        <argument>${project.build.directory}/${project.artifactId}.cdx.json</argument>
-                                        <argument>${project.build.outputDirectory}/agent/agy.yaml</argument>
-                                        <argument>agy</argument>
-                                        <argument>--pin</argument>
-                                        <argument>agy</argument>
-                                        <argument>--pom</argument>
-                                        <argument>${project.basedir}/pom.xml</argument>
-                                    </arguments>
-                                </configuration>
-                            </execution>
-                            <!-- The license texts of what the executable compiles in from outside
-                                 Porelo, the GraalVM runtime's among them. Porelo's agent API and wire
-                                 classes are its own; their licenses stand in copyright and the LICENSE
-                                 files. -->
-                            <execution>
-                                <id>third-party-notices</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>exec</goal>
-                                </goals>
-                                <configuration>
-                                    <executable>${java.home}/bin/java</executable>
-                                    <includePluginDependencies>true</includePluginDependencies>
-                                    <arguments>
-                                        <argument>-classpath</argument>
-                                        <classpath/>
-                                        <argument>org.fuin.porelo.release.Main</argument>
-                                        <argument>third-party-notices</argument>
-                                        <argument>${project.build.directory}/runtime-classpath.txt</argument>
-                                        <argument>${project.build.directory}/${project.artifactId}.cdx.json</argument>
-                                        <argument>${java.home}</argument>
-                                        <argument>${project.build.directory}/THIRD-PARTY-NOTICES</argument>
-                                        <argument>--own</argument>
-                                        <argument>org\.fuin\.porelo:.*</argument>
-                                    </arguments>
-                                </configuration>
-                            </execution>
-                        </executions>
-                        <dependencies>
-                            <dependency>
-                                <groupId>org.fuin.porelo</groupId>
-                                <artifactId>porelo-release</artifactId>
-                                <version>${porelo.buildtools.version}</version>
-                            </dependency>
-                        </dependencies>
-                    </plugin>
 
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
@@ -334,20 +275,18 @@
                         <artifactId>maven-failsafe-plugin</artifactId>
                         <executions>
                             <execution>
-                                <id>native-linkage</id>
+                                <id>native-cpu</id>
                                 <goals>
                                     <goal>integration-test</goal>
                                     <goal>verify</goal>
                                 </goals>
                                 <configuration>
                                     <includes>
-                                        <include>**/NativeLinkageCheck.java</include>
+                                        <include>**/NativeCpuCheck.java</include>
                                         <include>**/NativeProtocolCheck.java</include>
                                     </includes>
                                     <systemPropertyVariables>
                                         <porelo.native.binary>${project.build.directory}/${project.artifactId}</porelo.native.binary>
-                                        <package.glibc.floor>${package.glibc.floor}</package.glibc.floor>
-                                        <package.zlib.floor>${package.zlib.floor}</package.zlib.floor>
                                     </systemPropertyVariables>
                                 </configuration>
                             </execution>
@@ -507,27 +446,144 @@
                     </plugin>
 
                     <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>record-the-fetched-agy</id>
+                                <phase>package</phase>
+                                <goals><goal>exec</goal></goals>
+                                <configuration>
+                                    <executable>${java.home}/bin/java</executable>
+                                    <includePluginDependencies>true</includePluginDependencies>
+                                    <arguments>
+                                        <argument>-classpath</argument>
+                                        <classpath/>
+                                        <argument>org.fuin.porelo.release.Main</argument>
+                                        <argument>add-fetched-cli</argument>
+                                        <argument>${project.build.directory}/${project.artifactId}.cdx.json</argument>
+                                        <argument>${project.build.outputDirectory}/agent/agy.yaml</argument>
+                                        <argument>agy</argument>
+                                        <argument>--pin</argument>
+                                        <argument>agy</argument>
+                                        <argument>--pom</argument>
+                                        <argument>${project.basedir}/pom.xml</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <!-- The license texts of what the executable compiles in from outside
+                                 Porelo, the GraalVM runtime's among them. Porelo's agent API and wire
+                                 classes are its own; their licenses stand in copyright and the LICENSE
+                                 files. -->
+                            <execution>
+                                <id>third-party-notices</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>${java.home}/bin/java</executable>
+                                    <includePluginDependencies>true</includePluginDependencies>
+                                    <arguments>
+                                        <argument>-classpath</argument>
+                                        <classpath/>
+                                        <argument>org.fuin.porelo.release.Main</argument>
+                                        <argument>third-party-notices</argument>
+                                        <argument>${project.build.directory}/runtime-classpath.txt</argument>
+                                        <argument>${project.build.directory}/${project.artifactId}.cdx.json</argument>
+                                        <argument>${java.home}</argument>
+                                        <argument>${project.build.directory}/THIRD-PARTY-NOTICES</argument>
+                                        <argument>--own</argument>
+                                        <argument>org\.fuin\.porelo:.*</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <!-- The binary against what both packages declare: every library it needs, and no
+                                 symbol version above its floor, nor a floor above the oldest system supported.
+                                 At integration-test, so it runs before anything is packed. -->
+                            <execution>
+                                <id>check-linkage</id>
+                                <phase>integration-test</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${skipTests}</skip>
+                                    <executable>${java.home}/bin/java</executable>
+                                    <includePluginDependencies>true</includePluginDependencies>
+                                    <arguments>
+                                        <argument>-classpath</argument>
+                                        <classpath/>
+                                        <argument>org.fuin.porelo.release.Main</argument>
+                                        <argument>check-linkage</argument>
+                                        <argument>--declare</argument>
+                                        <argument>libc.so.6=GLIBC:${package.glibc.floor}</argument>
+                                        <argument>--declare</argument>
+                                        <argument>libz.so.1=ZLIB:${package.zlib.floor}</argument>
+                                        <argument>--ceiling</argument>
+                                        <argument>GLIBC=${package.glibc.ceiling}</argument>
+                                        <argument>${project.build.directory}/${project.artifactId}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <!-- What the built .deb and .rpm say their version is: the project's, mapped as the
+                                 packaging promises. At verify after jdeb and the rpm plugin, since this plugin
+                                 is declared after both. -->
+                            <execution>
+                                <id>check-package-version</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${skipTests}</skip>
+                                    <executable>${java.home}/bin/java</executable>
+                                    <includePluginDependencies>true</includePluginDependencies>
+                                    <arguments>
+                                        <argument>-classpath</argument>
+                                        <classpath/>
+                                        <argument>org.fuin.porelo.release.Main</argument>
+                                        <argument>check-package-version</argument>
+                                        <argument>${project.artifactId}</argument>
+                                        <argument>${project.version}</argument>
+                                        <argument>${agent.snapshot.run}</argument>
+                                        <argument>${project.build.directory}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.fuin.porelo</groupId>
+                                <artifactId>porelo-release</artifactId>
+                                <version>${porelo.buildtools.version}</version>
+                            </dependency>
+                        </dependencies>
+                    </plugin>
+
+                    <!-- After both packages, and declared after them because all bind to verify: the
+                         package checks below, which read the built .deb and .rpm. Surefire rather than
+                         failsafe, whose executions sit with native-cpu above, before the packages exist. -->
+
+                    <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-surefire-plugin</artifactId>
                         <executions>
                             <execution>
-                                <id>package-version</id>
+                                <id>package-contents</id>
                                 <phase>verify</phase>
                                 <goals>
                                     <goal>test</goal>
                                 </goals>
                                 <configuration>
                                     <includes>
-                                        <include>**/PackageVersionCheck.java</include>
                                         <include>**/PackageNoticesCheck.java</include>
                                         <include>**/PackageProtocolCheck.java</include>
                                         <include>**/FetchedArtifactsCheck.java</include>
                                     </includes>
-                                    <reportsDirectory>${project.build.directory}/surefire-reports-package-version</reportsDirectory>
+                                    <reportsDirectory>${project.build.directory}/surefire-reports-package-contents</reportsDirectory>
                                     <systemPropertyVariables>
                                         <porelo.target>${project.build.directory}</porelo.target>
-                                        <project.version>${project.version}</project.version>
-                                        <agent.snapshot.run>${agent.snapshot.run}</agent.snapshot.run>
                                         <porelo.minimum.version>${porelo.minimum.version}</porelo.minimum.version>
                                     </systemPropertyVariables>
                                 </configuration>

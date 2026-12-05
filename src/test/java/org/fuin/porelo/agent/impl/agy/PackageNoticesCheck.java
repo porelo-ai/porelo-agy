@@ -1,8 +1,8 @@
 package org.fuin.porelo.agent.impl.agy;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.fuin.porelo.agent.impl.agy.PackageVersionCheck.newest;
-import static org.fuin.porelo.agent.impl.agy.PackageVersionCheck.run;
+import static org.fuin.porelo.agent.impl.agy.BuiltPackages.newest;
+import static org.fuin.porelo.agent.impl.agy.BuiltPackages.run;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -29,8 +29,7 @@ import org.yaml.snakeyaml.Yaml;
  * with the deb's, so a mapping that drops or replaces the file in one package shows here.
  *
  * <p>Not a unit test: the packages exist only after jdeb and the rpm plugin, which run at {@code
- * verify}. The {@code dist} profile runs this class by name after both, beside {@link
- * PackageVersionCheck}.
+ * verify}. The {@code dist} profile runs this class by name after both.
  */
 class PackageNoticesCheck {
 

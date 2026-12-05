@@ -160,6 +160,35 @@ class AgyContainerSetupTest {
                 .isEqualTo(List.of("/work/quoted\"\\name"));
     }
 
+    // Prevents a task path from closing its JSON string and adding fields to a file the CLI trusts.
+    @Test
+    void aQuoteAndABackslashInTheWorkspaceAreEscapedByTheWriterAndParseBackUnchanged() {
+        final String workspace = "/work/quoted\"\\name";
+        final List<ContainerFile> signedIn =
+                new AgyContainerSetup()
+                        .files(
+                                new SetupContext(
+                                        "synthetic-phantom-token",
+                                        "oauth",
+                                        workspace,
+                                        "http://10.0.2.2:43123",
+                                        "google-sign-in"));
+        for (final ContainerFile settings :
+                List.of(
+                        files("porelo_pt_token", "http://10.0.2.2:43123", workspace).getFirst(),
+                        signedIn.getFirst())) {
+            assertThat(settings.content())
+                    .as("the written text carries the escaped quote and backslash")
+                    .contains("\"/work/quoted\\\"\\\\name\"");
+            assertThat(((Map<?, ?>) Json.parse(settings.content())).get("trustedWorkspaces"))
+                    .as("the parsed value is the original path, with no extra field")
+                    .isEqualTo(List.of(workspace));
+            assertThat(((Map<?, ?>) Json.parse(settings.content())).containsKey("name"))
+                    .as("no field was injected")
+                    .isFalse();
+        }
+    }
+
     @Test
     void refusesPartialOrUnsafeEndpointAndTokenWithoutEchoingTheSecret() {
         for (final String[] pair :

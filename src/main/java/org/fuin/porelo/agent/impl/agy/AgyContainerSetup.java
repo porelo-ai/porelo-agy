@@ -3,13 +3,17 @@ package org.fuin.porelo.agent.impl.agy;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.agent.api.ContainerFile;
 import org.fuin.porelo.agent.api.ContainerSetup;
 import org.fuin.porelo.agent.api.SetupContext;
+import org.fuin.porelo.wire.Json;
 import org.fuin.porelo.wire.LimitFactors;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Writes Antigravity CLI's container settings and onboarding state so brokered tasks start without
@@ -18,15 +22,6 @@ import org.fuin.porelo.wire.LimitFactors;
 public final class AgyContainerSetup implements ContainerSetup {
 
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9._~+/-]+=*");
-
-    private static final String ONBOARDING =
-            """
-            {
-              "consumerOnboardingComplete": true,
-              "enterpriseOnboardingComplete": true,
-              "onboardingComplete": true
-            }
-            """;
 
     private static final String POST_ONBOARDING =
             """
@@ -54,30 +49,19 @@ public final class AgyContainerSetup implements ContainerSetup {
     static final String HOOKS = "/home/agent/.gemini/config/hooks.json";
 
     /**
-     * What keeps a subagent from starting. No CLI setting turns them off or counts them, measured
-     * on 1.4.5; a {@code PreToolUse} hook answering deny holds. All five tools are named, though
-     * headless only {@code invoke_subagent} starts one, so a version that offers the others is
-     * covered. Inline, since a {@link ContainerFile} carries no executable bit.
+     * The answer of the hook that keeps a subagent from starting. No CLI setting turns them off or
+     * counts them, measured on 1.4.5; a {@code PreToolUse} hook answering deny holds.
      */
-    private static final String NO_SUBAGENTS =
-            """
-            {
-              "no-subagents": {
-                "PreToolUse": [
-                  {
-                    "matcher": "invoke_subagent|run_workflow|browser_subagent|define_subagent|manage_subagents",
-                    "hooks": [
-                      {
-                        "type": "command",
-                        "command": "cat >/dev/null; printf '%s' '{\\"decision\\":\\"deny\\",\\"reason\\":\\"this task allows no subagents\\"}'",
-                        "timeout": @TIMEOUT@
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-            """;
+    private static final String DENY_COMMAND =
+            "cat >/dev/null; printf '%s' "
+                    + "'{\"decision\":\"deny\",\"reason\":\"this task allows no subagents\"}'";
+
+    /**
+     * All five tools are named, though headless only {@code invoke_subagent} starts one, so a
+     * version that offers the others is covered.
+     */
+    private static final String SUBAGENT_TOOLS =
+            "invoke_subagent|run_workflow|browser_subagent|define_subagent|manage_subagents";
 
     /** How long the deny hook may take on a machine of ordinary speed. */
     private static final Duration HOOK_TIMEOUT = Duration.ofSeconds(10);
@@ -97,7 +81,61 @@ public final class AgyContainerSetup implements ContainerSetup {
     public AgyContainerSetup(LimitFactors limits) {
         // The hook file takes whole seconds; rounded up, so a factor never shortens the default.
         final long millis = limits.machines(HOOK_TIMEOUT).toMillis();
-        noSubagents = NO_SUBAGENTS.replace("@TIMEOUT@", Long.toString(Math.ceilDiv(millis, 1000L)));
+        noSubagents = json(noSubagents(Math.ceilDiv(millis, 1000L)));
+    }
+
+    // Inline, since a ContainerFile carries no executable bit.
+    private static Map<String, Object> noSubagents(long timeoutSeconds) {
+        final Map<String, Object> hook = new LinkedHashMap<>();
+        hook.put("type", "command");
+        hook.put("command", DENY_COMMAND);
+        hook.put("timeout", timeoutSeconds);
+        final Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("matcher", SUBAGENT_TOOLS);
+        entry.put("hooks", List.of(hook));
+        final Map<String, Object> rule = new LinkedHashMap<>();
+        rule.put("PreToolUse", List.of(entry));
+        final Map<String, Object> root = new LinkedHashMap<>();
+        root.put("no-subagents", rule);
+        return root;
+    }
+
+    private static Map<String, Object> onboarding() {
+        final Map<String, Object> flags = new LinkedHashMap<>();
+        flags.put("consumerOnboardingComplete", true);
+        flags.put("enterpriseOnboardingComplete", true);
+        flags.put("onboardingComplete", true);
+        return flags;
+    }
+
+    private static Map<String, Object> settings(
+            @Nullable String modelProvider, @Nullable String model, String workspace) {
+        final Map<String, Object> settings = new LinkedHashMap<>();
+        if (modelProvider != null && model != null) {
+            settings.put("modelProvider", modelProvider);
+            settings.put("model", model);
+        }
+        settings.put("toolPermission", "always-proceed");
+        settings.put("artifactReviewPolicy", "always-proceed");
+        settings.put("enableTelemetry", false);
+        settings.put("trustedWorkspaces", List.of(workspace));
+        return settings;
+    }
+
+    private static Map<String, Object> phantomCredential(String token) {
+        final Map<String, Object> access = new LinkedHashMap<>();
+        access.put("access_token", token);
+        access.put("token_type", "Bearer");
+        access.put("expiry", "2099-01-01T00:00:00Z");
+        final Map<String, Object> credential = new LinkedHashMap<>();
+        credential.put("auth_method", "consumer");
+        credential.put("token", access);
+        return credential;
+    }
+
+    // The writer escapes every string, so no value can leave its quotes.
+    private static String json(Map<String, Object> document) {
+        return Json.write(document) + "\n";
     }
 
     /** {@inheritDoc} */
@@ -120,55 +158,26 @@ public final class AgyContainerSetup implements ContainerSetup {
         if ("oauth".equals(context.credentialType())) {
             return signedInFiles(context.token(), workspace, hooks);
         }
-        final String settings =
-                """
-                {
-                  "modelProvider": "gemini",
-                  "model": "Gemini 3.6 Flash (Low)",
-                  "toolPermission": "always-proceed",
-                  "artifactReviewPolicy": "always-proceed",
-                  "enableTelemetry": false,
-                  "trustedWorkspaces": ["%s"]
-                }
-                """
-                        .formatted(workspace);
+        final String settings = json(settings("gemini", "Gemini 3.6 Flash (Low)", workspace));
         return List.of(
                 ContainerFile.secret("/home/agent/.gemini/antigravity-cli/settings.json", settings),
                 ContainerFile.of(
-                        "/home/agent/.gemini/antigravity-cli/cache/onboarding.json", ONBOARDING),
+                        "/home/agent/.gemini/antigravity-cli/cache/onboarding.json",
+                        json(onboarding())),
                 hooks);
     }
 
     private static List<ContainerFile> signedInFiles(
             String token, String workspace, ContainerFile hooks) {
-        final String settings =
-                """
-                {
-                  "toolPermission": "always-proceed",
-                  "artifactReviewPolicy": "always-proceed",
-                  "enableTelemetry": false,
-                  "trustedWorkspaces": ["%s"]
-                }
-                """
-                        .formatted(workspace);
-        final String credential =
-                """
-                {
-                  "auth_method": "consumer",
-                  "token": {
-                    "access_token": "%s",
-                    "token_type": "Bearer",
-                    "expiry": "2099-01-01T00:00:00Z"
-                  }
-                }
-                """
-                        .formatted(token);
+        final String settings = json(settings(null, null, workspace));
+        final String credential = json(phantomCredential(token));
         return List.of(
                 ContainerFile.secret("/home/agent/.gemini/antigravity-cli/settings.json", settings),
                 ContainerFile.secret(
                         "/home/agent/.gemini/antigravity-cli/antigravity-oauth-token", credential),
                 ContainerFile.of(
-                        "/home/agent/.gemini/antigravity-cli/cache/onboarding.json", ONBOARDING),
+                        "/home/agent/.gemini/antigravity-cli/cache/onboarding.json",
+                        json(onboarding())),
                 ContainerFile.of(
                         "/home/agent/.gemini/antigravity-cli/jetski_state.pbtxt", POST_ONBOARDING),
                 hooks);
@@ -183,7 +192,7 @@ public final class AgyContainerSetup implements ContainerSetup {
             throw new AgentException(
                     "Antigravity CLI needs an absolute, normalized, non-root task workspace");
         }
-        return workspace.replace("\\", "\\\\").replace("\"", "\\\"");
+        return workspace;
     }
 
     private static void validateEndpoint(String endpoint) {

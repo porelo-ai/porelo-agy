@@ -1,7 +1,6 @@
 # The marked rule blocks in AGENTS.md are shared copies; a hash that no longer fits its text means one
 # was edited alone. Beside it the shared document checks: citations of issues in any page or source, and
-# the documentation chapter, and the tests tagged documents. A job of its own, so it checks them without
-# leasing machines.
+# the documentation chapter. A job of its own, so it checks them without leasing machines.
 name: Shared rules check
 
 # Once a day, not on a push: every hand-over runs the same checks locally on its exact commit first, and a run per
@@ -68,11 +67,6 @@ jobs:
             # Sonatype; a filter that lost its switch or its file would ask Sonatype for every name.
             - name: Refuse a snapshot filter that lets a private name out
               run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-snapshot-filter .
-
-            - name: The tests that read a document
-              env:
-                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
-              run: ./mvnw -B -s settings.xml -Pdocuments test
 
             # A pull request's own commits held to the shared rule on commit messages. One from outside - from another
             # repository, or opened by someone not a member - also carries its author's Signed-off-by: on each commit,

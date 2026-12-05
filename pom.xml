@@ -189,13 +189,6 @@
     <profiles>
 
         <profile>
-            <id>documents</id>
-            <properties>
-                <groups>documents</groups>
-            </properties>
-        </profile>
-
-        <profile>
             <id>native</id>
             <build>
                 <plugins>

@@ -6,6 +6,12 @@
   executable and bill of materials.
 - **A task image downloads the pinned Antigravity CLI archive** and verifies its digest before extraction.
 
+## What the agent describes
+
+`porelo-agent-agy describe` answers what Porelo asks of every adapter: the service `agent` on the
+contract Agent 7, the functions it serves and the kinds of credential it takes, `oauth` and `api-key`.
+Porelo calls no function the describe leaves out, and refuses an agent describing another contract version.
+
 ## The Google sign-in
 
 - **Google sign-in (`google-sign-in`) is the default provider.** `porelo vault login agy` runs the CLI's

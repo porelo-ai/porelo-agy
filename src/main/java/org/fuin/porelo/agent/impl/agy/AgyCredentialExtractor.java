@@ -28,6 +28,9 @@ import org.jspecify.annotations.Nullable;
  * on the host can pick the client the sign-in was granted to.
  */
 public final class AgyCredentialExtractor implements CredentialExtractor {
+    /** The credential kind yielded by the consumer sign-in import. */
+    static final String OAUTH = "oauth";
+
     /** The file in the configuration directory that holds the consumer sign-in. */
     static final String TOKEN_FILE = "antigravity-oauth-token";
 
@@ -114,7 +117,7 @@ public final class AgyCredentialExtractor implements CredentialExtractor {
                 candidates(directory, ".client-secrets", binaryClientSecret, 35, NO_CLIENT_SECRET);
         return Optional.of(
                 new Credential(
-                        "oauth",
+                        OAUTH,
                         signIn.access(),
                         Map.of(
                                 Credential.REFRESH_TOKEN,

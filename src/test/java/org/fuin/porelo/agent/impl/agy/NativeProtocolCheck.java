@@ -8,11 +8,12 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import org.fuin.porelo.agent.api.AgentProtocol;
 import org.fuin.porelo.agent.api.Credential;
 import org.fuin.porelo.agent.api.InstalledAgent;
+import org.fuin.porelo.agent.api.ProviderRoute;
 import org.fuin.porelo.wire.Json;
 import org.fuin.porelo.wire.varlink.VarlinkException;
 import org.junit.jupiter.api.Test;
@@ -71,7 +72,8 @@ class NativeProtocolCheck {
     void theNativeProtocolRefusesAMalformedCredentialWithoutEchoingSecrets() throws Exception {
         Files.writeString(
                 directory.resolve("antigravity-oauth-token"),
-                "{\"auth_method\":\"consumer\",\"token\":{\"access_token\":\"access-secret-marker\\n\"}}");
+                "{\"auth_method\":\"consumer\",\"token\":{\"access_token\":\"access-secret-marker\\n"
+                        + "\"}}");
         Files.writeString(directory.resolve(".client-ids"), IDS + "\n");
         Files.writeString(directory.resolve(".client-secrets"), SECRETS + "\n");
         try (InstalledAgent agent =
@@ -81,7 +83,7 @@ class NativeProtocolCheck {
             assertThatThrownBy(() -> agent.extractCredential(directory))
                     .as("malformed sign-in input fails across the native protocol")
                     .isInstanceOf(VarlinkException.class)
-                    .hasMessageContaining("org.fuin.porelo.Agent1.Failed")
+                    .hasMessageContaining(AgentProtocol.INTERFACE + ".Failed")
                     .satisfies(
                             error -> {
                                 final StringWriter trace = new StringWriter();
@@ -94,7 +96,7 @@ class NativeProtocolCheck {
     }
 
     @Test
-    void theNativeExecutableDescribesTheInstallArtifactAndProviderContract() throws Exception {
+    void theNativeExecutableDescribesItsAgentService() throws Exception {
         final Path binary = Path.of(System.getProperty("porelo.native.binary"));
         final Process process =
                 new ProcessBuilder(binary.toString(), "describe").redirectErrorStream(true).start();
@@ -108,55 +110,60 @@ class NativeProtocolCheck {
             final Object parsed = Json.parse(output);
             assertThat(parsed).as("the published protocol envelope").isInstanceOf(Map.class);
             final Map<?, ?> envelope = (Map<?, ?>) parsed;
-            assertThat(envelope.get("definition"))
-                    .as("the embedded definition is available in a native image")
-                    .isInstanceOf(Map.class);
-            final Map<?, ?> definition = (Map<?, ?>) envelope.get("definition");
-            assertThat(definition.get("artifacts"))
-                    .as("the pinned CLI archive survives native resource inclusion")
-                    .isInstanceOf(List.class);
-            assertThat((List<?>) definition.get("artifacts"))
-                    .as("the complete declared install set")
-                    .hasSize(1);
-            assertThat(definition.get("name"))
-                    .as("the installed adapter identifies itself")
-                    .isEqualTo("agy");
-            assertThat(definition.get("provider"))
-                    .as("Porelo must create a URL broker for the Gemini dialect")
-                    .isInstanceOf(Map.class);
-            final Map<?, ?> provider = (Map<?, ?>) definition.get("provider");
-            assertThat(provider.get("default")).as("default provider").isEqualTo("google-sign-in");
-            assertThat(provider.get("dialect"))
-                    .as("Gemini wire dialect")
-                    .isEqualTo("google-generative-ai");
-            assertThat(provider.get("endpoint")).as("broker endpoint shape").isEqualTo("url");
-            assertThat(provider.get("baseUrlEnvironment"))
-                    .as("base URL environment variable")
-                    .isEqualTo("GOOGLE_GEMINI_BASE_URL");
-            assertThat(provider.get("addsPath"))
-                    .as("base URL omits the dialect path")
-                    .isEqualTo(true);
-            assertThat(provider.get("dialects"))
-                    .as("the native definition retains Cloud Code Assist routing")
-                    .isEqualTo(
-                            Map.of(
-                                    "cloud-code",
-                                    Map.of(
-                                            "baseUrlEnvironment",
-                                            "CLOUD_CODE_URL",
-                                            "addsPath",
-                                            true)));
-            assertThat(definition.get("refusedDomains"))
-                    .as("the configured refusals must survive native resource inclusion")
-                    .isEqualTo(
-                            List.of(
-                                    "antigravity-cli-auto-updater-974169037036.us-central1.run.app",
-                                    "play.googleapis.com",
-                                    "www.googleapis.com",
-                                    "antigravity-unleash.goog"));
+            assertThat(envelope)
+                    .as(
+                            "the native describe names the same service, functions and kinds as the"
+                                    + " JVM")
+                    .isEqualTo(Json.parse(Json.write(new AgyAgent().describe().asMap())));
         } finally {
             process.destroyForcibly();
             process.waitFor();
+        }
+    }
+
+    @Test
+    void theNativeDefinitionRetainsTheInstallArtifactAndProviderContract() throws Exception {
+        try (InstalledAgent agent =
+                new InstalledAgent(
+                        Path.of(System.getProperty("porelo.native.binary")),
+                        directory.resolve("s-definition"))) {
+            final var definition = agent.definition();
+            assertThat(definition.artifacts())
+                    .as("the complete pinned CLI install set survives native resource inclusion")
+                    .hasSize(1);
+            assertThat(definition.name()).as("the installed adapter's definition").isEqualTo("agy");
+            assertThat(definition.provider())
+                    .as("Porelo must create a URL broker for the Gemini dialect")
+                    .isNotNull();
+            final var provider = definition.provider();
+            assertThat(provider.defaultProvider())
+                    .as("default provider")
+                    .isEqualTo("google-sign-in");
+            assertThat(provider.dialect())
+                    .as("Gemini wire dialect")
+                    .isEqualTo("google-generative-ai");
+            assertThat(provider.endpoint())
+                    .as("broker endpoint shape")
+                    .isEqualTo(ProviderRoute.Endpoint.URL);
+            assertThat(provider.baseUrlEnvironment())
+                    .as("base URL environment variable")
+                    .isEqualTo("GOOGLE_GEMINI_BASE_URL");
+            assertThat(provider.addsPath()).as("base URL omits the dialect path").isTrue();
+            assertThat(provider.dialects())
+                    .as("the native definition retains Cloud Code Assist routing")
+                    .containsOnlyKeys("cloud-code");
+            final var cloud = provider.dialects().get("cloud-code");
+            assertThat(cloud.baseUrlEnvironment())
+                    .as("Cloud Code Assist broker URL")
+                    .isEqualTo("CLOUD_CODE_URL");
+            assertThat(cloud.addsPath()).as("Cloud Code Assist appends its path").isTrue();
+            assertThat(definition.refusedDomains())
+                    .as("the configured refusals must survive native resource inclusion")
+                    .containsExactly(
+                            "antigravity-cli-auto-updater-974169037036.us-central1.run.app",
+                            "play.googleapis.com",
+                            "www.googleapis.com",
+                            "antigravity-unleash.goog");
         }
     }
 }

@@ -68,6 +68,10 @@ jobs:
             - name: Refuse a snapshot filter that lets a private name out
               run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-snapshot-filter .
 
+            # The forge's token goes to the forge's registry alone, and snapshots are read only in their profiles.
+            - name: Refuse a snapshot repository or token that reaches further
+              run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-upstream-snapshots .
+
             # A pull request's own commits held to the shared rule on commit messages. One from outside - from another
             # repository, or opened by someone not a member - also carries its author's Signed-off-by: on each commit,
             # the Developer Certificate of Origin; Dependabot's and GitHub's own commits are exempt by the author and

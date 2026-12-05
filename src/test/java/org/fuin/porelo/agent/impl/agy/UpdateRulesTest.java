@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -23,8 +24,7 @@ class UpdateRulesTest {
     @Test
     void aReleaseIsTakenOnceItIsThreeDaysOld() throws IOException {
 
-        assertThat(minAge(Files.readString(RepositoryDocuments.root().resolve("pom.xml"))))
-                .contains("3d");
+        assertThat(minAge(Files.readString(Path.of("pom.xml")))).contains("3d");
     }
 
     @Test

@@ -1,16 +1,13 @@
 package org.fuin.porelo.agent.impl.agy;
 
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.agent.api.ContainerFile;
 import org.fuin.porelo.agent.api.ContainerSetup;
 import org.fuin.porelo.agent.api.SetupContext;
+import org.fuin.porelo.agent.support.ContainerSetupChecks;
 import org.fuin.porelo.wire.Json;
 import org.fuin.porelo.wire.LimitFactors;
 import org.jspecify.annotations.Nullable;
@@ -20,8 +17,6 @@ import org.jspecify.annotations.Nullable;
  * interactive setup prompts or telemetry.
  */
 public final class AgyContainerSetup implements ContainerSetup {
-
-    private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9._~+/-]+=*");
 
     private static final String POST_ONBOARDING =
             """
@@ -63,8 +58,7 @@ public final class AgyContainerSetup implements ContainerSetup {
     private static final String SUBAGENT_TOOLS =
             "invoke_subagent|run_workflow|browser_subagent|define_subagent|manage_subagents";
 
-    /** How long the deny hook may take on a machine of ordinary speed. */
-    private static final Duration HOOK_TIMEOUT = Duration.ofSeconds(10);
+    private static final ContainerSetupChecks CHECKS = new ContainerSetupChecks("Antigravity CLI");
 
     private final String noSubagents;
 
@@ -79,9 +73,7 @@ public final class AgyContainerSetup implements ContainerSetup {
      * @param limits The factors; the deny hook's timeout follows {@code machines}.
      */
     public AgyContainerSetup(LimitFactors limits) {
-        // The hook file takes whole seconds; rounded up, so a factor never shortens the default.
-        final long millis = limits.machines(HOOK_TIMEOUT).toMillis();
-        noSubagents = json(noSubagents(Math.ceilDiv(millis, 1000L)));
+        noSubagents = json(noSubagents(ContainerSetupChecks.hookTimeoutSeconds(limits)));
     }
 
     // Inline, since a ContainerFile carries no executable bit.
@@ -145,12 +137,9 @@ public final class AgyContainerSetup implements ContainerSetup {
         if (context.endpoint().isEmpty() && context.token().isEmpty()) {
             return List.of(hooks);
         }
-        validateEndpoint(context.endpoint());
-        if (!TOKEN.matcher(context.token()).matches()) {
-            throw new AgentException(
-                    "Antigravity CLI needs a nonempty task token without unsafe characters");
-        }
-        final String workspace = trustedWorkspace(context.workspace());
+        CHECKS.endpoint(context.endpoint());
+        CHECKS.token(context.token());
+        final String workspace = CHECKS.trustedWorkspace(context.workspace());
         if (!"api-key".equals(context.credentialType())
                 && !"oauth".equals(context.credentialType())) {
             throw new AgentException("Antigravity CLI needs an API-key or OAuth credential type");
@@ -181,38 +170,5 @@ public final class AgyContainerSetup implements ContainerSetup {
                 ContainerFile.of(
                         "/home/agent/.gemini/antigravity-cli/jetski_state.pbtxt", POST_ONBOARDING),
                 hooks);
-    }
-
-    private static String trustedWorkspace(String workspace) {
-        if (!workspace.startsWith("/")
-                || workspace.chars().anyMatch(Character::isISOControl)
-                || List.of(workspace.substring(1).split("/", -1)).stream()
-                        .anyMatch(
-                                part -> part.isEmpty() || part.equals(".") || part.equals(".."))) {
-            throw new AgentException(
-                    "Antigravity CLI needs an absolute, normalized, non-root task workspace");
-        }
-        return workspace;
-    }
-
-    private static void validateEndpoint(String endpoint) {
-        try {
-            final URI uri = new URI(endpoint);
-            if (!("http".equalsIgnoreCase(uri.getScheme())
-                            || "https".equalsIgnoreCase(uri.getScheme()))
-                    || uri.getHost() == null
-                    || uri.getRawUserInfo() != null
-                    || uri.getRawQuery() != null
-                    || uri.getRawFragment() != null
-                    || uri.getPort() == 0
-                    || uri.getPort() > 65535
-                    || endpoint.chars()
-                            .anyMatch(c -> c < 0x21 || c > 0x7e || c == '"' || c == '\\')) {
-                throw new AgentException(
-                        "Antigravity CLI needs a plain HTTP or HTTPS broker endpoint");
-            }
-        } catch (URISyntaxException exception) {
-            throw new AgentException("Antigravity CLI needs a plain HTTP or HTTPS broker endpoint");
-        }
     }
 }

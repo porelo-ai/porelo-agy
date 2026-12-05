@@ -22,6 +22,10 @@ Porelo calls no function the describe leaves out, and refuses an agent describin
   host-side renewal.
 - **The login wrapper writes `.client-ids` and `.client-secrets` only in the throwaway login container**; it
   writes nothing in a brokered task.
+- **`porelo vault import agy --provider google-sign-in` copies the sign-in the CLI holds** as the
+  `google-sign-in` record, `oauth`, with its end. Porelo never renews an import: the copy shares its refresh
+  token with the CLI's own session, which a renewal would end, so the record keeps neither that token nor a
+  renewal client. Import again, or sign in with `porelo vault login agy`, once it ends.
 
 ## Signed-in tasks
 

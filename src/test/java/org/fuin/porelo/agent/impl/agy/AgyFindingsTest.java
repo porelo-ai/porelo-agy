@@ -47,7 +47,7 @@ class AgyFindingsTest {
     }
 
     private void token(final String content) throws IOException {
-        Files.writeString(config.resolve(AgyCredentialExtractor.TOKEN_FILE), content);
+        Files.writeString(config.resolve(AgyConsumerSignIn.TOKEN_FILE), content);
     }
 
     private List<Finding> find() {
@@ -55,7 +55,7 @@ class AgyFindingsTest {
     }
 
     private String tokenPath() throws IOException {
-        return config.toRealPath().resolve(AgyCredentialExtractor.TOKEN_FILE).toString();
+        return config.toRealPath().resolve(AgyConsumerSignIn.TOKEN_FILE).toString();
     }
 
     private Finding configuration() throws IOException {
@@ -171,7 +171,7 @@ class AgyFindingsTest {
     // Prevents an oversized file from being read whole or offered.
     @Test
     void anOversizedTokenFileIsNotSignedIn() throws IOException {
-        token(login(SECRET, SECRET, EXPIRY) + " ".repeat(AgyCredentialExtractor.MAX_TOKEN_BYTES));
+        token(login(SECRET, SECRET, EXPIRY) + " ".repeat(AgyConsumerSignIn.MAX_TOKEN_BYTES));
 
         assertThat(find()).contains(signIn(tokenPath(), SignedIn.NOT_SIGNED_IN));
         extractorRefuses();
@@ -180,7 +180,7 @@ class AgyFindingsTest {
     // Prevents a directory in the token file's place from being taken for a sign-in.
     @Test
     void aTokenDirectoryIsNotSignedIn() throws IOException {
-        Files.createDirectory(config.resolve(AgyCredentialExtractor.TOKEN_FILE));
+        Files.createDirectory(config.resolve(AgyConsumerSignIn.TOKEN_FILE));
 
         assertThat(find()).contains(signIn(tokenPath(), SignedIn.NOT_SIGNED_IN));
     }
@@ -189,7 +189,7 @@ class AgyFindingsTest {
     @Test
     void aLinkedTokenFileIsNotFollowed() throws IOException {
         final Path other = Files.writeString(home.resolve("other"), login(SECRET, SECRET, EXPIRY));
-        Files.createSymbolicLink(config.resolve(AgyCredentialExtractor.TOKEN_FILE), other);
+        Files.createSymbolicLink(config.resolve(AgyConsumerSignIn.TOKEN_FILE), other);
 
         assertThat(find())
                 .as("what the link leads to is not read, so it cannot be told")
@@ -213,7 +213,7 @@ class AgyFindingsTest {
     void anUnreadableTokenFileCannotSay() throws IOException {
         assumeFalse("root".equals(System.getProperty("user.name")), "root reads every file");
         token(login(SECRET, SECRET, EXPIRY));
-        final Path file = config.resolve(AgyCredentialExtractor.TOKEN_FILE);
+        final Path file = config.resolve(AgyConsumerSignIn.TOKEN_FILE);
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("---------"));
         try {
             assertThat(find())
@@ -251,7 +251,7 @@ class AgyFindingsTest {
     @Test
     void theSharedSignInNamesNoToken() {
         final var signIn =
-                AgyCredentialExtractor.consumerSignIn(
+                AgyConsumerSignIn.parse(
                         login(SECRET, SECRET, EXPIRY)
                                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
 

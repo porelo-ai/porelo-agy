@@ -35,7 +35,7 @@ class NativeProtocolCheck {
     void theNativeProtocolRetainsTheSignInAndItsRenewalAttributes() throws Exception {
         Files.writeString(
                 directory.resolve("antigravity-oauth-token"),
-                AgyCredentialExtractorTest.login(
+                AgyConsumerSignInTest.login(
                         "synthetic-access-token",
                         "synthetic-refresh-token",
                         "1970-01-01T00:00:42Z"));

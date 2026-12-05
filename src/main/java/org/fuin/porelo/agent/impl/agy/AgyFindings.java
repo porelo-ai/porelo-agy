@@ -133,8 +133,8 @@ final class AgyFindings implements Finder {
         }
 
         static TokenFile read(final Path directory) {
-            final Path file = directory.resolve(AgyCredentialExtractor.TOKEN_FILE);
-            final int limit = AgyCredentialExtractor.MAX_TOKEN_BYTES;
+            final Path file = directory.resolve(AgyConsumerSignIn.TOKEN_FILE);
+            final int limit = AgyConsumerSignIn.MAX_TOKEN_BYTES;
             final byte[] bytes;
             final Instant changed;
             try {
@@ -160,9 +160,9 @@ final class AgyFindings implements Finder {
             if (bytes.length > limit) {
                 return state(file, State.UNUSABLE);
             }
-            final AgyCredentialExtractor.ConsumerSignIn signIn;
+            final AgyConsumerSignIn signIn;
             try {
-                signIn = AgyCredentialExtractor.consumerSignIn(bytes);
+                signIn = AgyConsumerSignIn.parse(bytes);
             } catch (AgentException ex) {
                 return state(file, State.UNUSABLE);
             }

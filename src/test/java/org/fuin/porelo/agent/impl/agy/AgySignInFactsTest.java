@@ -38,7 +38,7 @@ class AgySignInFactsTest {
 
     private void token(final String content) throws IOException {
         Files.setLastModifiedTime(
-                Files.writeString(config.resolve(AgyCredentialExtractor.TOKEN_FILE), content),
+                Files.writeString(config.resolve(AgyConsumerSignIn.TOKEN_FILE), content),
                 FileTime.from(CHANGED));
     }
 

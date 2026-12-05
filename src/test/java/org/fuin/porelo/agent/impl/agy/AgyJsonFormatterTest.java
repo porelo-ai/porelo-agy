@@ -143,9 +143,10 @@ class AgyJsonFormatterTest {
         final String line = "{\"status\":\"SUCCESS\",\"response\":\"" + repeated + "\"}";
         final String formatted = formatter.format(line);
         assertThat(formatted)
-                .as("overlong output is bounded to 300 characters plus ellipsis")
+                .as(
+                        "overlong output is bounded to 300 characters plus the ellipsis every log cuts with")
                 .isNotNull()
-                .hasSize(303)
-                .endsWith("...");
+                .hasSize(301)
+                .endsWith("…");
     }
 }

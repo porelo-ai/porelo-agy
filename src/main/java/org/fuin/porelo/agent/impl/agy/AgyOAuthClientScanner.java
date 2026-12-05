@@ -14,6 +14,7 @@ import java.util.SequencedSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.fuin.porelo.agent.api.AgentException;
+import org.fuin.porelo.agent.support.BoundedFiles;
 
 /** Finds the installed CLI's OAuth clients without following links or retaining the binary. */
 final class AgyOAuthClientScanner {
@@ -77,7 +78,8 @@ final class AgyOAuthClientScanner {
             String missingMessage) {
         final String label = "Antigravity CLI collected OAuth client values (" + fileName + ")";
         final Optional<byte[]> collected =
-                readSmallFile(configDirectory.resolve(fileName), MAX_CANDIDATE_FILE_BYTES, label);
+                BoundedFiles.requireRegular(
+                        configDirectory.resolve(fileName), MAX_CANDIDATE_FILE_BYTES, label);
         SequencedSet<String> found;
         if (collected.isPresent()) {
             found = collectedCandidates(collected.orElseThrow(), pattern, label);
@@ -123,23 +125,6 @@ final class AgyOAuthClientScanner {
                     "Antigravity CLI holds more than "
                             + MAX_CANDIDATES
                             + " OAuth client values of one kind");
-        }
-    }
-
-    static Optional<byte[]> readSmallFile(Path file, int limit, String label) {
-        try {
-            if (!regularFile(file, label)) {
-                return Optional.empty();
-            }
-            try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
-                final byte[] bytes = input.readNBytes(limit + 1);
-                if (bytes.length > limit) {
-                    throw new AgentException(label + " exceeds the collection size limit");
-                }
-                return Optional.of(bytes);
-            }
-        } catch (IOException | SecurityException exception) {
-            throw new AgentException(label + " could not be read");
         }
     }
 

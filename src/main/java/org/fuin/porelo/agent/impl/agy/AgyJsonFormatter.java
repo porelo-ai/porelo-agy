@@ -5,6 +5,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.fuin.porelo.agent.api.AgentEnd;
 import org.fuin.porelo.agent.api.LogFormatter;
+import org.fuin.porelo.agent.support.LogText;
 import org.fuin.porelo.wire.Json;
 import org.jspecify.annotations.Nullable;
 
@@ -12,7 +13,6 @@ import org.jspecify.annotations.Nullable;
 public final class AgyJsonFormatter implements LogFormatter {
 
     private static final String ERROR_PREFIX = "AGY_ERROR:";
-    private static final int MAX_CODE_POINTS = 300;
     private static final Pattern HTTP_STATUS = Pattern.compile("\\b([45][0-9]{2})\\b");
 
     /** Creates a stateless JSON formatter. */
@@ -154,22 +154,12 @@ public final class AgyJsonFormatter implements LogFormatter {
         return map.get(key) instanceof String value && !value.isBlank() ? value : fallback;
     }
 
+    /** Drops control characters but line breaks and tabs, and cuts as every adapter's log cuts. */
     private static String sanitize(String input) {
         final StringBuilder clean = new StringBuilder();
-        int count = 0;
-        for (int index = 0; index < input.length(); ) {
-            final int codePoint = input.codePointAt(index);
-            index += Character.charCount(codePoint);
-            if (Character.isISOControl(codePoint) && codePoint != '\n' && codePoint != '\t') {
-                continue;
-            }
-            if (count == MAX_CODE_POINTS) {
-                clean.append("...");
-                break;
-            }
-            clean.appendCodePoint(codePoint);
-            count++;
-        }
-        return clean.toString();
+        input.codePoints()
+                .filter(c -> !Character.isISOControl(c) || c == '\n' || c == '\t')
+                .forEach(clean::appendCodePoint);
+        return LogText.cut(clean.toString());
     }
 }

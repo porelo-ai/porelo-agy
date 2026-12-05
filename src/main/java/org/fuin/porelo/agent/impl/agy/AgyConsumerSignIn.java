@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.fuin.porelo.agent.api.AgentException;
+import org.fuin.porelo.agent.support.BoundedFiles;
 import org.fuin.porelo.wire.Json;
 import org.fuin.porelo.wire.JsonException;
 
@@ -33,7 +34,7 @@ record AgyConsumerSignIn(String access, String refresh, String expiresAt) {
      * @return The sign-in, or empty when the directory holds none.
      */
     static Optional<AgyConsumerSignIn> readIn(Path directory) {
-        return AgyOAuthClientScanner.readSmallFile(
+        return BoundedFiles.requireRegular(
                         directory.resolve(TOKEN_FILE),
                         MAX_TOKEN_BYTES,
                         "Antigravity CLI OAuth token file")

@@ -1,7 +1,6 @@
 package org.fuin.porelo.agent.impl.agy;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
@@ -16,6 +15,7 @@ import org.fuin.porelo.agent.api.Finding;
 import org.fuin.porelo.agent.api.Finding.Kind;
 import org.fuin.porelo.agent.api.Finding.SignedIn;
 import org.fuin.porelo.agent.api.Finding.What;
+import org.fuin.porelo.agent.support.BoundedFiles;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -135,34 +135,24 @@ final class AgyFindings implements Finder {
         static TokenFile read(final Path directory) {
             final Path file = directory.resolve(AgyConsumerSignIn.TOKEN_FILE);
             final int limit = AgyConsumerSignIn.MAX_TOKEN_BYTES;
-            final byte[] bytes;
-            final Instant changed;
-            try {
-                final BasicFileAttributes attributes =
-                        Files.readAttributes(
-                                file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                if (attributes.isSymbolicLink()) {
-                    // Not followed, as the extractor follows none; what it leads to is not known.
+            final BoundedFiles.Content content = BoundedFiles.readRegular(file, limit);
+            switch (content.outcome()) {
+                case ABSENT -> {
+                    return state(file, State.ABSENT);
+                }
+                // A link is not followed, as the extractor follows none; what it leads to is not
+                // known.
+                case LINK, UNREADABLE -> {
                     return state(file, State.UNREADABLE);
                 }
-                if (!attributes.isRegularFile() || attributes.size() > limit) {
+                case NOT_REGULAR, TOO_LARGE -> {
                     return state(file, State.UNUSABLE);
                 }
-                changed = attributes.lastModifiedTime().toInstant();
-                try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
-                    bytes = input.readNBytes(limit + 1);
-                }
-            } catch (NoSuchFileException ex) {
-                return state(file, State.ABSENT);
-            } catch (IOException | SecurityException ex) {
-                return state(file, State.UNREADABLE);
-            }
-            if (bytes.length > limit) {
-                return state(file, State.UNUSABLE);
+                case READ -> {}
             }
             final AgyConsumerSignIn signIn;
             try {
-                signIn = AgyConsumerSignIn.parse(bytes);
+                signIn = AgyConsumerSignIn.parse(content.bytes());
             } catch (AgentException ex) {
                 return state(file, State.UNUSABLE);
             }
@@ -170,7 +160,7 @@ final class AgyFindings implements Finder {
                     file,
                     State.SIGNED_IN,
                     Instant.ofEpochMilli(Long.parseLong(signIn.expiresAt())),
-                    changed);
+                    content.changed());
         }
 
         private static TokenFile state(final Path file, final State state) {

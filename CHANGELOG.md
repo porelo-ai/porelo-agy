@@ -8,6 +8,7 @@
 
 ### Changed
 
+- The adapter installs as `/usr/libexec/porelo/adapters/agy/adapter`, which Porelo discovers by its describe.
 - The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 7, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
 - Both packages depend, beside `porelo`, on a Porelo that speaks the agent contract version 7 exactly, `porelo-agent-protocol` 7, since Porelo refuses an agent describing another version, so the package manager refuses that pairing before the first task.
 - The hook that keeps a task's subagents from starting is given its 10 seconds times the `machines` factor of the limits Porelo passes with `--limits`, rounded up to whole seconds, so a slow machine does not cut it off.

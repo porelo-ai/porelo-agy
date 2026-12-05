@@ -53,7 +53,7 @@
 
         <porelo.kit.version>0.5.1-SNAPSHOT</porelo.kit.version>
 
-        <agent.install.dir>/usr/libexec/porelo/agents</agent.install.dir>
+        <agent.install.dir>/usr/libexec/porelo/adapters/agy</agent.install.dir>
         <sbom.install.dir>/usr/share/porelo/sbom</sbom.install.dir>
 
         <rpm.sign.skip>true</rpm.sign.skip>
@@ -379,10 +379,10 @@
                                     <dataSet>
                                         <data>
                                             <src>${project.build.directory}/${project.artifactId}</src>
+                                            <dst>${agent.install.dir}/adapter</dst>
                                             <type>file</type>
                                             <mapper>
                                                 <type>perm</type>
-                                                <prefix>${agent.install.dir}</prefix>
                                                 <filemode>755</filemode>
                                                 <user>root</user>
                                                 <group>root</group>
@@ -446,7 +446,7 @@
                             <snapshotVersion>${agent.package.version}</snapshotVersion>
                             <release>1</release>
                             <summary>${project.description}</summary>
-                            <description>${project.description} ${agent.cli.version}. Installs into /usr/libexec/porelo/agents, where the porelo binary scans for agents.</description>
+                            <description>${project.description} ${agent.cli.version}. Installs as /usr/libexec/porelo/adapters/agy/adapter, which Porelo discovers by its describe.</description>
 
                             <forceRelease>true</forceRelease>
                             <architecture>x86_64</architecture>
@@ -470,7 +470,7 @@
                             </signature>
                             <entries>
                                 <entry>
-                                    <name>${agent.install.dir}/${project.artifactId}</name>
+                                    <name>${agent.install.dir}/adapter</name>
                                     <file>${project.build.directory}/${project.artifactId}</file>
                                     <mode>0755</mode>
                                     <user>root</user>

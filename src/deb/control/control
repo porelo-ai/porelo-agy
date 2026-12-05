@@ -16,9 +16,8 @@ Depends: porelo (>= [[porelo.minimum.version]]), porelo-agent-protocol (= [[agen
 # person can choose. The name is Porelo's.
 Provides: porelo-agent
 Description: [[description]] [[agent.cli.version]]
- Installs into /usr/libexec/porelo/agents, where the porelo binary looks for
- agents. Nothing needs to be registered: porelo scans that directory and asks
- whatever it finds to describe itself, so installing this package is enough.
+ Installs as /usr/libexec/porelo/adapters/agy/adapter, which Porelo discovers
+ by its describe. The directory name matches the adapter's describe name, agy.
  .
  Antigravity CLI is https://github.com/google-antigravity/antigravity-cli,
  invoked as "agy". Its image installs the CLI from a verified pinned archive.

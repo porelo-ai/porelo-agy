@@ -371,6 +371,10 @@ jobs:
             !cancelled() && needs.build.result == 'success' && needs.proof.outputs.proven != 'yes'
             && ((github.event_name == 'workflow_dispatch' && !(inputs.publish_only && github.ref == 'refs/heads/main'))
             || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))))
+        # Without -U: this run's build job asked for everything anew and saved it to the cache a leg restores, and a leg
+        # that asked again would send every version range's metadata to Central once more, where it met 429.
+        env:
+            MAVEN_ARGS: ${{ startsWith(github.ref, 'refs/tags/v') && '-P!standard,!forge,!upstream' || '' }}
 
         strategy:
             fail-fast: false

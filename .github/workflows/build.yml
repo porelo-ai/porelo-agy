@@ -283,8 +283,8 @@ jobs:
                   . .github/scripts/artifactory.sh
                   art_login
                   if [ "$CHANNEL" = releases ]; then
-                      pinned_retry --attempt 60 "the release index" \
-                          curl -sSfL --connect-timeout 30 -o target/released-index "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages"
+                      ART_ATTEMPT=60 art_read "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages" \
+                          target/released-index || { echo "::error::the release index could not be read"; exit 1; }
                       if grep -qF "Filename: pool/main/p/porelo-agent-agy/$(basename target/*.deb)" target/released-index; then
                           echo "::error::this release is published already"; exit 1
                       fi
@@ -304,12 +304,20 @@ jobs:
                   CHANNEL: ${{ steps.channel.outputs.channel }}
               run: |
                   set -eu
-                  . .github/actions/porelo-fetch/pinned.sh
+                  . .github/scripts/artifactory.sh
                   DEB="$(basename target/*.deb)"
                   tries=0
+                  # art_read follows Artifactory's redirect to its cloud storage, without which the body is empty.
+                  # An index not there yet is waited for; a refused read ends here with Artifactory's answer.
                   while [ "$tries" -lt 20 ]; do
-                      pinned_retry --attempt 60 "the Debian index" \
-                          curl -sSfL --connect-timeout 30 -o target/channel-index "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages"
+                      read_status=0
+                      ART_ATTEMPT=60 art_read "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages" \
+                          target/channel-index || read_status=$?
+                      case "$read_status" in
+                          0) ;;
+                          3) : > target/channel-index ;;
+                          *) exit 1 ;;
+                      esac
                       if grep -qF "Filename: pool/main/p/porelo-agent-agy/$DEB" target/channel-index; then
                           echo "  OK    the Debian index lists $DEB"
                           exit 0
@@ -494,8 +502,8 @@ jobs:
                   . .github/scripts/artifactory.sh
                   art_login
                   if [ "$CHANNEL" = releases ]; then
-                      pinned_retry --attempt 60 "the release index" \
-                          curl -sSfL --connect-timeout 30 -o target/released-index "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages"
+                      ART_ATTEMPT=60 art_read "${JF_URL}/artifactory/porelo-dist-deb/dists/releases/main/binary-amd64/Packages" \
+                          target/released-index || { echo "::error::the release index could not be read"; exit 1; }
                       if grep -qF "Filename: pool/main/p/porelo-agent-agy/$(basename target/*.deb)" target/released-index; then
                           echo "::error::this release is published already"; exit 1
                       fi
@@ -514,12 +522,20 @@ jobs:
                   CHANNEL: ${{ steps.channel.outputs.channel }}
               run: |
                   set -eu
-                  . .github/actions/porelo-fetch/pinned.sh
+                  . .github/scripts/artifactory.sh
                   DEB="$(basename target/*.deb)"
                   tries=0
+                  # art_read follows Artifactory's redirect to its cloud storage, without which the body is empty.
+                  # An index not there yet is waited for; a refused read ends here with Artifactory's answer.
                   while [ "$tries" -lt 20 ]; do
-                      pinned_retry --attempt 60 "the Debian index" \
-                          curl -sSfL --connect-timeout 30 -o target/channel-index "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages"
+                      read_status=0
+                      ART_ATTEMPT=60 art_read "${JF_URL}/artifactory/porelo-dist-deb/dists/${CHANNEL}/main/binary-amd64/Packages" \
+                          target/channel-index || read_status=$?
+                      case "$read_status" in
+                          0) ;;
+                          3) : > target/channel-index ;;
+                          *) exit 1 ;;
+                      esac
                       if grep -qF "Filename: pool/main/p/porelo-agent-agy/$DEB" target/channel-index; then
                           echo "  OK    the Debian index lists $DEB"
                           exit 0

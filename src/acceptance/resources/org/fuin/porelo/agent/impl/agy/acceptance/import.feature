@@ -24,12 +24,12 @@ Feature: An imported Google sign-in is kept as the provider's record and never r
       chmod 600 "$dir/antigravity-oauth-token"
       porelo vault import agy --config-dir "$dir" --provider google-sign-in; echo "exit $?"
       rm -r "$dir"
-      porelo credentials list
+      porelo credentials list --json | python3 -c 'import json, sys; text = sys.stdin.read(); print(text); [print("record", e["name"], e["type"], e.get("for", {}).get("adapter", "-")) for e in json.loads(text)]'
       """
     Then its output contains "exit 0"
     And its output has a line matching "imported +google-sign-in \(oauth, [0-9]+ characters\).*"
     And its output contains "is not renewed and ends when its token does"
-    And its output has a line matching "google-sign-in-oauth .* at google-sign-in .*\(oauth\).*"
+    And its output has a line matching "record google-sign-in-oauth oauth google-sign-in"
     And its output does not contain "stand-in-access-token"
     And its output does not contain "stand-in-refresh-token"
     And its output does not contain "oauth2.googleapis.com"

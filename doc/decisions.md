@@ -143,11 +143,16 @@ stateless JSON formatter and container setup, service registration and a null-ma
 The setup and extractor consume only the published agent contract; provider upstreams, headers,
 vault storage and renewal requests remain outside the adapter.
 
-Both packages require `porelo >= 0.5.1~snapshot.318`, which carries the `google-sign-in` provider
-and `cloud-code` dialect alongside API-key URL brokering and structured conversation-ID extraction. CI
-publishes `porelo-agent-agy` (`.deb`, `.rpm` and `.cdx.json`) to Artifactory using the shared curl
-helper with the token on standard input, verifies that the Debian index lists the built package, and
-runs the acceptance suite on Ubuntu and Fedora with `GOOGLE_API` and `gemini-3.6-flash-low`.
+Both packages require `porelo >= 0.5.1~snapshot.318`, which carries the `google-sign-in` provider and `cloud-code`
+dialect alongside API-key URL brokering and structured conversation-ID extraction. CI publishes `porelo-agent-agy`
+(`.deb`, `.rpm` and `.cdx.json`) to Artifactory using the shared curl helper (the agent adapters' copy of porelo's) with
+the token on standard input, so neither `set -x` nor a process listing shows it. Each attempt is bounded by
+`--connect-timeout` and `--max-time`; no answer, an answer cut off midway, a 5xx, a 408 or a 429 is tried again by the
+pinned rule's pauses, or after the `Retry-After` Artifactory names, and any other refusal ends the step at once. A 404
+is a refusal too, except where a read of an index takes it as "not there yet". A refusal prints Artifactory's status,
+the message of its error body and its `Retry-After` beside the step's own words, never the token. The workflow verifies
+that the Debian index lists the built package, and runs the acceptance suite on Ubuntu and Fedora with `GOOGLE_API` and
+`gemini-3.6-flash-low`.
 
 ## Snapshot repositories
 

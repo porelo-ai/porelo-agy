@@ -11,7 +11,9 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -128,6 +130,56 @@ class OutsideAnswersTest {
                 });
         server.start();
         return server;
+    }
+
+    @Test
+    void anUpdateRunSaysWhetherTheBillChangedOrCouldNotBeCompared(@TempDir final Path dir)
+            throws Exception {
+        final List<String> steps =
+                runs(".github/workflows/update.yml", "What else changed in the shipped tree");
+        assertThat(steps).as("the bill step of the update run").hasSize(1);
+        final Path bin = Files.createDirectories(dir.resolve("bin"));
+        Files.createDirectories(dir.resolve("target"));
+        Files.writeString(dir.resolve("target/cp.txt"), "stand-in.jar");
+        final Map<Integer, String> stops = new LinkedHashMap<>();
+        stops.put(0, "");
+        stops.put(1, "STOP=third-party components or licenses changed\n");
+        stops.put(2, "STOP=the published bill could not be compared\n");
+        for (final Map.Entry<Integer, String> expected : stops.entrySet()) {
+            final int code = expected.getKey();
+            final Path java = bin.resolve("java");
+            Files.writeString(
+                    java, "#!/bin/bash\necho 'marker-bill-said " + code + "'\nexit " + code + "\n");
+            Files.setPosixFilePermissions(java, PosixFilePermissions.fromString("rwx------"));
+            final Path env = dir.resolve("env-" + code);
+            Files.writeString(env, "");
+
+            final Result run =
+                    run(
+                            dir,
+                            steps.get(0),
+                            Map.of(
+                                    "PATH",
+                                    bin
+                                            + ":"
+                                            + System.getenv().getOrDefault("PATH", "/usr/bin:/bin"),
+                                    "GITHUB_ENV",
+                                    env.toString(),
+                                    "COMPONENTS",
+                                    "marker-component"));
+
+            assertThat(run.exit())
+                    .as("exit of the step after compare-bills exited %d:%n%s", code, run.output())
+                    .isZero();
+            assertThat(run.output())
+                    .as("compare-bills' own words in the log")
+                    .contains("marker-bill-said " + code);
+            assertThat(Files.readString(env))
+                    .as(
+                            "what the step tells the rest of the run after compare-bills exited %d",
+                            code)
+                    .isEqualTo(expected.getValue());
+        }
     }
 
     private record Result(int exit, String output) {}

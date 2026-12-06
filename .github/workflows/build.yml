@@ -69,6 +69,12 @@ jobs:
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
               run: ./mvnw -B -q -Pci-tools -s settings.xml dependency:build-classpath -Dmdep.outputFile=target/cp.txt
+            # Into the Maven cache this job saves: a leg that fetched the suite itself met Central's 429, and two legs at once would ask together.
+            - name: Resolve the acceptance suite
+              if: env.PUBLISH_ONLY != 'true'
+              env:
+                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
+              run: ./mvnw -B -q -Pacceptance -s settings.xml dependency:go-offline
             - name: Shared rules, citations, documentation and workflow pins
               if: env.PUBLISH_ONLY != 'true'
               run: |
@@ -365,7 +371,6 @@ jobs:
 
         strategy:
             fail-fast: false
-            max-parallel: 1
             matrix:
                 os: [ubuntu, fedora]
 
@@ -389,6 +394,7 @@ jobs:
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
               uses: ./.github/actions/pinned-jdk
+            # Before anything is created, so a leg that fails here has rented nothing, and its clean-up says so.
             - name: Resolve the machine tooling
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
@@ -423,7 +429,10 @@ jobs:
               env:
                   PORELO_MACHINES_API: ${{ secrets.PORELO_MACHINES_API }}
                   PORELO_CI_LEG: acc-${{ matrix.os }}
-              run: java -cp "$(cat target/cp.txt)" org.fuin.porelo.machines.Main sweep --mine
+              # Only the tooling rents, from that classpath, so a leg that never resolved it rented nothing.
+              run: |
+                  [ -s target/cp.txt ] || { echo "::notice::The machine tooling was never resolved, so this leg rented nothing to delete."; exit 0; }
+                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.machines.Main sweep --mine
 
     release:
         name: Publish the release

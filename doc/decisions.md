@@ -29,8 +29,9 @@ epoch milliseconds. It collects every client ID and every client secret from `.c
 `.client-secrets` first, then a profile-local `antigravity` binary, then
 the installed `/usr/local/lib/agy/antigravity`; a single `.client-id` or `.client-secret` from an older image is
 ignored. The candidate files are limited to 4096 bytes and every line must be a whole id or secret;
-binary scans stream at most 512 mebibytes and keep a value split across chunk boundaries whole and
-once. Candidates are kept distinct in the binary's order, and more than eight of one kind is refused.
+a binary is scanned whole, whatever its size, through one 8 KiB buffer, keeping a value split across
+chunk boundaries whole and once. `AgyCredentialExtractor` calls the two classes that do the work:
+`AgyConsumerSignIn` reads the token file, `AgyOAuthClientScanner` the candidate files and binaries. Candidates are kept distinct in the binary's order, and more than eight of one kind is refused.
 A present invalid candidate file fails closed. Diagnostics never include credential contents or parser
 causes. The host receives the refresh token, expiry, token URL and the two candidate lists
 (`clientIdCandidates`, `clientSecretCandidates`); Porelo's login tries each id with each secret once

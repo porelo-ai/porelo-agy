@@ -50,6 +50,15 @@ The firewall refuses:
 - `play.googleapis.com`;
 - the self-updater host.
 
+## The task's usage
+
+Porelo's broker sees every request the task sends its provider and every answer, and counts what each answer
+reports, with the model and the tools called. It reads no provider's format itself. The adapter declares which
+requests generate, and reads each answer with `read-usage`, from what the broker saw, never from the agent's own
+output. Antigravity speaks generateContent, to Google's API and to Code Assist alike, whose answers report
+input, cache reads, output and reasoning, with no cache writes.
+`porelo task status <task>` shows the sums.
+
 ## The task profile
 
 - **`.gemini/antigravity-cli` in the agent's home** holds settings, onboarding state and SQLite conversation

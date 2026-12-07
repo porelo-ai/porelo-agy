@@ -11,10 +11,12 @@ Copyright: 2026 Michael Schnell <michael@fuin.org>
  the SnakeYAML authors
  the JSpecify authors
  Oracle and/or its affiliates, and the GraalVM contributors
-License: GPL-3.0-or-later and Apache-2.0 and GPL-2.0-only with Classpath exception
+License: GPL-3.0-or-later and LGPL-3.0-or-later and Apache-2.0 and GPL-2.0-only with Classpath exception
 Comment: This executable is compiled whole from the program, Porelo's agent API and
- the classes of porelo-wire (org.fuin.porelo.wire), SnakeYAML, JSpecify and the
- GraalVM runtime. porelo-wire's classes are under Apache-2.0, and the program and
+ the classes of porelo-wire (org.fuin.porelo.wire) and porelo-agent-wire
+ (org.fuin.porelo.agent.wire), SnakeYAML, JSpecify and the
+ GraalVM runtime. porelo-wire's classes are under Apache-2.0, porelo-agent-wire's under
+ LGPL-3.0-or-later, and the program and
  the agent API under GPL-3.0-or-later. The license texts of SnakeYAML and JSpecify
  (Apache-2.0) and of the GraalVM runtime (GPL-2.0-only with the Classpath
  exception, and the licenses of what it includes) are in full in
@@ -32,6 +34,17 @@ License: GPL-3.0-or-later
  .
  On Debian systems the complete text of the GNU General Public License version 3
  can be found in "/usr/share/common-licenses/GPL-3".
+
+License: LGPL-3.0-or-later
+ This library is free software: you can redistribute it and/or modify it under
+ the terms of the GNU Lesser General Public License as published by the Free
+ Software Foundation, either version 3 of the License, or (at your option) any
+ later version.
+ .
+ On Debian systems the complete text of the GNU Lesser General Public License
+ version 3 can be found in "/usr/share/common-licenses/LGPL-3", and the GNU
+ General Public License version 3 it builds on in
+ "/usr/share/common-licenses/GPL-3".
 
 License: Apache-2.0
  Licensed under the Apache License, Version 2.0 (the "License"); you may not use

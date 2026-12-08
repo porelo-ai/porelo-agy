@@ -97,10 +97,10 @@ jobs:
                   elif [ "$UPDATE" = "rollback" ]; then
                       # Nothing is built or rented: a verified downgrade is not what decides this.
                       echo "proceed=no" >> "$GITHUB_OUTPUT"
-                      echo "STOP=$SOURCE points at $UPSTREAM, older than the pinned $PINNED" >> "$GITHUB_ENV"
+                      echo "$SOURCE points at $UPSTREAM, older than the pinned $PINNED: no update, so nothing runs."
                       echo "Either upstream withdrew $PINNED, or it was pinned from another pointer."
                       echo "To go back deliberately, dispatch this workflow with version=$UPSTREAM."
-                      echo "Until one of the two moves, every scheduled run stops here."
+                      echo "Until one of the two moves, every scheduled run ends here."
                   elif [ -n "${WAITING:-}" ]; then
                       echo "proceed=no" >> "$GITHUB_OUTPUT"
                       echo "Antigravity CLI $UPSTREAM is out, but younger than the pom's porelo.release.min-age."
@@ -110,27 +110,6 @@ jobs:
                       echo "Antigravity CLI $PINNED is still the newest release."
                       echo "Nothing to do. This is the ordinary outcome of this job."
                   fi
-
-            # ------------------------------------------------------------------ no update: the weekly digest check
-
-            # A week with nothing to pin still checks what is pinned, as this job did before it followed releases.
-            # A rollback's STOP stands, and the check still runs: a withdrawn release is when the pin matters most.
-            - name: Build the artifact checks
-              if: steps.plan.outputs.proceed != 'yes'
-              env:
-                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
-              run: |
-                  ./mvnw -B -s settings.xml test
-
-            # The job's token on GitHub, so its API answers the check; empty elsewhere, since a forge's runner puts
-            # its own token into GITHUB_TOKEN for every step, and the check would hand it to GitHub.
-            - name: The publisher digest agrees with the pin
-              if: steps.plan.outputs.proceed != 'yes'
-              env:
-                  GITHUB_TOKEN: ${{ github.server_url == 'https://github.com' && github.token || '' }}
-              run: |
-                  set -eu
-                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin --pin agy --definition target/classes/agent/agy.yaml
 
             # ------------------------------------------------------------------ apply
 

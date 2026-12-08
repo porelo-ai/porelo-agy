@@ -53,7 +53,7 @@
         <!-- The provider wire-format readers the agent's usage is read with, published by
              porelo-adapters and versioned with it. -->
         <porelo.agent.wire.version>0.5.1-SNAPSHOT</porelo.agent.wire.version>
-        <porelo.minimum.version>0.5.1~snapshot.318</porelo.minimum.version>
+        <porelo.minimum.version>0.5.1~snapshot.651</porelo.minimum.version>
 
         <porelo.kit.version>0.5.1-SNAPSHOT</porelo.kit.version>
 

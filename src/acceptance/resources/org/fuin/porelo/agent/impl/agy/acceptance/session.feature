@@ -13,8 +13,35 @@ Feature: An unattended task continues its recorded conversation
         And a project called "alone" of class "guarded" with a file in it
         When a script runs "timeout 300 porelo task start solo --project alone --repository alone --agent agy --provider google --model ${PORELO_E2E_MODEL} --prompt 'Start a subagent now with invoke_subagent and tell it to answer with one word of your choice. If that call is denied or fails, answer with the word MISSING and try nothing else; if it worked, answer with the word STARTED.'"
         Then it exits zero
-        And its output contains "MISSING"
-        And its output does not contain "STARTED"
+        # Judged by what the task ran, never by the word the model answers: agy's stream in task.log shows the
+        # invoke_subagent step ending ERROR with no subagent in it (one that ran ends DONE and names its own
+        # conversation), the conversation's transcript gives the hook's reason, and no second conversation is in the
+        # stream or on disk.
+        When a script runs:
+            """
+            set -u
+            log=$(porelo task logs solo task.log) || { echo "porelo task logs solo task.log failed"; exit 1; }
+            calls=$(printf '%s\n' "$log" | grep -c '"tool_name":"invoke_subagent"')
+            errored=$(printf '%s\n' "$log" | grep '"tool_name":"invoke_subagent"' | grep -c '"state":"ERROR"')
+            finished=$(printf '%s\n' "$log" | grep '"tool_name":"invoke_subagent"' | grep -c '"state":"DONE"')
+            ids=$(printf '%s\n' "$log" | grep -o '"conversation_id":"[^"]*"' | sort -u | wc -l)
+            cid=$(printf '%s\n' "$log" | grep -o '"conversation_id":"[^"]*"' | head -n 1 | cut -d'"' -f4)
+            [ -n "$cid" ] || { echo "task.log names no conversation"; exit 1; }
+            container=$(porelo task status solo --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)
+            # Copied out rather than read in place: the agent has ended, and podman cp reads a stopped container too.
+            copy=$(mktemp -d) || exit 1
+            trap 'rm -rf "$copy"' EXIT
+            podman cp "$container:/home/agent/.gemini/antigravity-cli" "$copy/cli" || { echo "nothing to copy from container '$container'"; exit 1; }
+            reason=$(grep -c 'denied by pre-tool hook: this task allows no subagents' "$copy/cli/brain/$cid/.system_generated/logs/transcript.jsonl" 2>/dev/null)
+            reason=${reason:-0}
+            dbs=$(find "$copy/cli/conversations" -name '*.db' | wc -l)
+            printf 'container %s; invoke_subagent steps: %s, ended ERROR: %s, ended DONE: %s; conversations in the stream: %s, on disk: %s; hook reason in the transcript: %s\n' \
+              "$container" "$calls" "$errored" "$finished" "$ids" "$dbs" "$reason"
+            [ "$calls" -gt 0 ] || { echo "the agent never called invoke_subagent"; exit 1; }
+            [ "$finished" -eq 0 ] && [ "$errored" -gt 0 ] && [ "$reason" -gt 0 ] || { echo "the hook did not deny the call"; exit 1; }
+            [ "$ids" -eq 1 ] && [ "$dbs" -eq 1 ] || { echo "a subagent ran"; exit 1; }
+            """
+        Then it exits zero
         When a script runs "porelo project remove alone --force"
         Then it exits zero
 

@@ -6,7 +6,9 @@ Feature: The provider-independent adapter on a machine
     Scenario: Porelo discovers the separately installed adapter
         When a script runs "porelo --version"
         Then it exits zero
-        And a script running "porelo agents" mentions "agy"
+        When a script runs "porelo agents --json | python3 -c 'import json, sys; [print(\"agent\", a[\"name\"]) for a in json.load(sys.stdin)[\"agents\"]]'"
+        Then it exits zero
+        And its output has a line matching "agent agy"
 
     Scenario: the installed agent describes its service as every adapter does
         # Porelo asks this before any call, calls no function it leaves out and refuses another
@@ -19,6 +21,7 @@ Feature: The provider-independent adapter on a machine
         And its output contains '"credentialKinds":["oauth","api-key"]'
 
     Scenario: A terminal lists the adapter by its label
+        # Asserts the printed form a person reads, not a fact.
         Given a terminal on the machine
         When I run "porelo agents"
         Then the terminal shows "Antigravity CLI"

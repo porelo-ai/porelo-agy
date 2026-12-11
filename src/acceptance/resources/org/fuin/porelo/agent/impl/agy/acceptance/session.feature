@@ -20,6 +20,7 @@ Feature: An unattended task continues its recorded conversation
         When a script runs:
             """
             set -u
+            container=$(porelo task status solo --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status solo --json names no container"; exit 1; }
             log=$(porelo task logs solo task.log) || { echo "porelo task logs solo task.log failed"; exit 1; }
             calls=$(printf '%s\n' "$log" | grep -c '"tool_name":"invoke_subagent"')
             errored=$(printf '%s\n' "$log" | grep '"tool_name":"invoke_subagent"' | grep -c '"state":"ERROR"')
@@ -27,7 +28,6 @@ Feature: An unattended task continues its recorded conversation
             ids=$(printf '%s\n' "$log" | grep -o '"conversation_id":"[^"]*"' | sort -u | wc -l)
             cid=$(printf '%s\n' "$log" | grep -o '"conversation_id":"[^"]*"' | head -n 1 | cut -d'"' -f4)
             [ -n "$cid" ] || { echo "task.log names no conversation"; exit 1; }
-            container=$(porelo task status solo --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)
             # Copied out rather than read in place: the agent has ended, and podman cp reads a stopped container too.
             copy=$(mktemp -d) || exit 1
             trap 'rm -rf "$copy"' EXIT
@@ -60,9 +60,17 @@ Feature: An unattended task continues its recorded conversation
             """
         Then its output has a line matching "usage [a-z]+ input [1-9][0-9]*"
         When a script runs "porelo task stop talk"
-        And a script runs "timeout 120 porelo task start talk --project cont --repository cont --agent agy --provider google --model ${PORELO_E2E_MODEL} --prompt 'Which word did I ask you to remember? Reply with the word only.'"
+        When a script runs "porelo task status talk --json | python3 -c 'import json, sys; print(json.load(sys.stdin)[\"session\"])' > \"${TMPDIR:-/tmp}/porelo-acceptance-session-talk\""
         Then it exits zero
-        And its output contains "session   continuing"
+        When a script runs "timeout 120 porelo task start talk --project cont --repository cont --agent agy --provider google --model ${PORELO_E2E_MODEL} --prompt 'Which word did I ask you to remember? Reply with the word only.'"
+        Then it exits zero
         And its output contains "PAPAYA"
+        When a script runs:
+            """
+            set -u
+            before=$(cat "${TMPDIR:-/tmp}/porelo-acceptance-session-talk"); rm -f "${TMPDIR:-/tmp}/porelo-acceptance-session-talk"
+            porelo task status talk --json | python3 -c 'import json, sys; t = json.load(sys.stdin); print("sessionContinued", t["sessionContinued"], "session", t["session"], "before", sys.argv[1]); sys.exit(0 if t["sessionContinued"] is True and t["session"] == sys.argv[1] != "" else 1)' "$before"
+            """
+        Then it exits zero
         When a script runs "porelo project remove cont --force"
         Then it exits zero

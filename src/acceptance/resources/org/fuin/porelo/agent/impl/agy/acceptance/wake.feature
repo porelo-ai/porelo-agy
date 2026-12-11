@@ -17,13 +17,21 @@ Feature: A mailbox message wakes the composer without interrupting work
         Then the "agy" agent in task "wake" of "wake" reaches work without being asked anything
         When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell wake"
         Then it exits zero
+        # The guide has a message answered with a message, and this project cannot address the person, so the reply is
+        # held and read from there alone: an answer only on the screen was never sent.
         And within 120 seconds this script exits zero:
             """
-            held=$(porelo talk held wake)
-            for id in $(printf '%s\n' "$held" | awk '$1 ~ /\.json$/ && $2 == "held" {print $1}'); do
-              porelo talk read wake "$id" | grep -qE '5,?555' && exit 0
+            container=$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status wake --json names no container"; exit 1; }
+            held=$(porelo talk held wake --json) || { echo "porelo talk held wake --json failed"; exit 1; }
+            files=$(printf '%s' "$held" | python3 -c 'import json, sys; [print(e["message"]) for e in json.load(sys.stdin) if e["standing"] == "held"]') || { printf 'talk held --json unreadable: %s\n' "$held"; exit 1; }
+            answers=""
+            for file in $files; do
+              answer=$(porelo talk read wake "$file" 2>&1)
+              printf '%s\n' "$answer" | grep -qE '5,?555' && exit 0
+              answers="$answers$answer
+"
             done
-            podman exec --user root "$(porelo task status wake --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo | grep -qE '5,?555'
+            printf 'held: %s\nanswers:\n%s\n' "$held" "$answers"; podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo; exit 1
             """
         When a script runs "porelo task remove wake --force"
         And a script runs "porelo project remove wake --force"
@@ -42,17 +50,26 @@ Feature: A mailbox message wakes the composer without interrupting work
         And I press Enter
         Then within 60 seconds this script exits zero:
             """
-            podman exec --user root "$(porelo task status busy --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo | grep -qF 'esc to cancel'
+            container=$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status busy --json names no container"; exit 1; }
+            podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo | grep -qF 'esc to cancel'
             """
         When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell busy"
         Then it exits zero
+        # The guide has a message answered with a message, and this project cannot address the person, so the reply is
+        # held and read from there alone: an answer only on the screen was never sent.
         And within 120 seconds this script exits zero:
             """
-            held=$(porelo talk held busy)
-            for id in $(printf '%s\n' "$held" | awk '$1 ~ /\.json$/ && $2 == "held" {print $1}'); do
-              porelo talk read busy "$id" | grep -qE '5,?555' && exit 0
+            container=$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status busy --json names no container"; exit 1; }
+            held=$(porelo talk held busy --json) || { echo "porelo talk held busy --json failed"; exit 1; }
+            files=$(printf '%s' "$held" | python3 -c 'import json, sys; [print(e["message"]) for e in json.load(sys.stdin) if e["standing"] == "held"]') || { printf 'talk held --json unreadable: %s\n' "$held"; exit 1; }
+            answers=""
+            for file in $files; do
+              answer=$(porelo talk read busy "$file" 2>&1)
+              printf '%s\n' "$answer" | grep -qE '5,?555' && exit 0
+              answers="$answers$answer
+"
             done
-            podman exec --user root "$(porelo task status busy --json | grep -o '"name": *"[^"]*"' | head -n 1 | cut -d'"' -f4)" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo | grep -qE '5,?555'
+            printf 'held: %s\nanswers:\n%s\n' "$held" "$answers"; podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo; exit 1
             """
         When a script runs "porelo task remove busy --force"
         And a script runs "porelo project remove busy --force"

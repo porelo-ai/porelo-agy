@@ -9,6 +9,7 @@ Feature: Safe refusals before a task has a credential
         And its output contains "previewed nothing was built or run"
 
     Scenario: The deliberately refused telemetry host is visible
+        # Asserts the printed form a person reads, not a fact.
         Given a terminal on the machine
         When I run "porelo agents --verbose"
         Then the terminal shows "play.googleapis.com"

@@ -27,6 +27,7 @@
 
 ### Added
 
+- The adapter tells Porelo when Google's quota for agy is exhausted and when it resets, from Google's own error details; a rate limit or any other error tells it nothing.
 - The adapter reads its task's usage from the provider's answers Porelo's broker saw, with porelo-agent-wire, and declares which requests generate, so Porelo itself reads no provider's format.
 - Asked for the provider `google-sign-in`, the adapter answers the sign-in named so, as Porelo's listing of what can be carried to a host asks, and asked for any other provider it answers nothing.
 - The adapter says what it finds of Antigravity CLI on the person's machine: its configuration and the consumer sign-in in its token file, with the provider, the kind, when the access token expires and when the file last changed, and whether an import takes it to carry to a host, never a value.

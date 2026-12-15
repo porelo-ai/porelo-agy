@@ -32,8 +32,8 @@ sudo apt install porelo-agent-agy      # or: sudo dnf install porelo-agent-agy
 
 ## How it works
 
-It is an adapter, not Porelo: it depends on Porelo's published agent API and wire artifacts alone, never on Porelo's
-implementation. Google Gemini API-key brokering and Google OAuth/Cloud Code Assist provider
+It is an adapter, not Porelo: it depends on Porelo's published agent API, agent support, agent wire and wire artifacts alone, never on Porelo's
+implementation; a test fails the build when its classes use any other Porelo package. Google Gemini API-key brokering and Google OAuth/Cloud Code Assist provider
 integration depend on Porelo's published provider contracts.
 
 Using it: [doc/using.md](doc/using.md). In detail: [doc/details.md](doc/details.md).

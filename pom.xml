@@ -74,6 +74,10 @@
              the API's AgentContracts.AGENT this adapter is built on. PackageProtocolCheck holds
              the built packages to the API. -->
         <agent.protocol.version>7</agent.protocol.version>
+
+        <!-- porelo-parent refuses every Porelo artifact but the agent contract's, so a dependency on
+             Porelo's implementation fails the build before anything compiles. -->
+        <porelo.ban.core-from-agents.skip>false</porelo.ban.core-from-agents.skip>
     </properties>
 
     <dependencyManagement>
@@ -145,6 +149,12 @@
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
             <scope>test</scope>
         </dependency>
 

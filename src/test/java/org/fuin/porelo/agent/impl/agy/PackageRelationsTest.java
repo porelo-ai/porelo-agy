@@ -42,7 +42,8 @@ class PackageRelationsTest {
                     "porelo-agent-api", "org.fuin.porelo.agent.api",
                     "porelo-agent-support", "org.fuin.porelo.agent.support",
                     "porelo-agent-wire", "org.fuin.porelo.agent.wire",
-                    "porelo-wire", "org.fuin.porelo.wire..");
+                    "porelo-wire", "org.fuin.porelo.wire",
+                    "porelo-wire-adapter", "org.fuin.porelo.wire.adapter");
 
     @Test
     void usesOnlyThePackagesOfWhatItsPomDeclares() {

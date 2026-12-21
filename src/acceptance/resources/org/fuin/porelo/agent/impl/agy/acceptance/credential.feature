@@ -2,6 +2,8 @@
 Feature: The agy agent runs against the live provider without holding the credential
 
   # Holds only for an API key; a login credential is collected in a throwaway login container before reaching the vault.
+  # The files are read without spaces: Antigravity CLI rewrites its settings.json compactly once it runs, and a key
+  # holds no space, so the checks for a key only grow stricter.
   Scenario: a task nobody attaches to answers through the broker, and the credential is nowhere in it
     Given the suite runs as an unprivileged user
     And the environment variable "GEMINI_API_KEY" is set
@@ -18,9 +20,9 @@ Feature: The agy agent runs against the live provider without holding the creden
     And the task's container environment does not contain the value of "GEMINI_API_KEY"
     When the task's container runs:
       """
-      find /home/agent /tmp /workspace -type f ! -name agy -size -2M -exec cat {} + 2>/dev/null || true
+      find /home/agent /tmp /workspace -type f ! -name agy -size -2M -exec cat {} + 2>/dev/null | tr -d ' ' || true
       """
-    Then its output contains "\"modelProvider\": \"gemini\""
+    Then its output contains "\"modelProvider\":\"gemini\""
     And its output does not contain the value of "GEMINI_API_KEY"
     And no log the task left contains the value of "GEMINI_API_KEY"
     And the task's broker saw a request
@@ -44,9 +46,9 @@ Feature: The agy agent runs against the live provider without holding the creden
     And the task's container environment does not contain the value of "PORELO_E2E_REFUSED_KEY"
     When the task's container runs:
       """
-      find /home/agent /tmp /workspace -type f ! -name agy -size -2M -exec cat {} + 2>/dev/null || true
+      find /home/agent /tmp /workspace -type f ! -name agy -size -2M -exec cat {} + 2>/dev/null | tr -d ' ' || true
       """
-    Then its output contains "\"modelProvider\": \"gemini\""
+    Then its output contains "\"modelProvider\":\"gemini\""
     And its output does not contain the value of "PORELO_E2E_REFUSED_KEY"
     And no log the task left contains the value of "PORELO_E2E_REFUSED_KEY"
     When a script runs "porelo project remove refused --force"

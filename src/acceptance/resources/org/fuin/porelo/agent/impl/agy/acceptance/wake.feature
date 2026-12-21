@@ -17,21 +17,14 @@ Feature: A mailbox message wakes the composer without interrupting work
         Then the "agy" agent in task "wake" of "wake" reaches work without being asked anything
         When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell wake"
         Then it exits zero
-        # The guide has a message answered with a message, and this project cannot address the person, so the reply is
-        # held and read from there alone: an answer only on the screen was never sent.
+        # A note from the person is answered in the agent's own output, never with a message, as its card says: the
+        # answer is read from the task's screen, where one sent only as a message to the person never shows.
         And within 120 seconds this script exits zero:
             """
             container=$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status wake --json names no container"; exit 1; }
-            held=$(porelo talk held wake --json) || { echo "porelo talk held wake --json failed"; exit 1; }
-            files=$(printf '%s' "$held" | python3 -c 'import json, sys; [print(e["message"]) for e in json.load(sys.stdin) if e["standing"] == "held"]') || { printf 'talk held --json unreadable: %s\n' "$held"; exit 1; }
-            answers=""
-            for file in $files; do
-              answer=$(porelo talk read wake "$file" 2>&1)
-              printf '%s\n' "$answer" | grep -qE '5,?555' && exit 0
-              answers="$answers$answer
-"
-            done
-            printf 'held: %s\nanswers:\n%s\n' "$held" "$answers"; podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo; exit 1
+            screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo) || { echo "the task's screen could not be read"; exit 1; }
+            printf '%s\n' "$screen" | grep -qE '5,?555' && exit 0
+            printf 'screen:\n%s\n' "$screen"; exit 1
             """
         When a script runs "porelo task remove wake --force"
         And a script runs "porelo project remove wake --force"
@@ -55,21 +48,14 @@ Feature: A mailbox message wakes the composer without interrupting work
             """
         When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell busy"
         Then it exits zero
-        # The guide has a message answered with a message, and this project cannot address the person, so the reply is
-        # held and read from there alone: an answer only on the screen was never sent.
+        # A note from the person is answered in the agent's own output, never with a message, as its card says: the
+        # answer is read from the task's screen, where one sent only as a message to the person never shows.
         And within 120 seconds this script exits zero:
             """
             container=$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status busy --json names no container"; exit 1; }
-            held=$(porelo talk held busy --json) || { echo "porelo talk held busy --json failed"; exit 1; }
-            files=$(printf '%s' "$held" | python3 -c 'import json, sys; [print(e["message"]) for e in json.load(sys.stdin) if e["standing"] == "held"]') || { printf 'talk held --json unreadable: %s\n' "$held"; exit 1; }
-            answers=""
-            for file in $files; do
-              answer=$(porelo talk read busy "$file" 2>&1)
-              printf '%s\n' "$answer" | grep -qE '5,?555' && exit 0
-              answers="$answers$answer
-"
-            done
-            printf 'held: %s\nanswers:\n%s\n' "$held" "$answers"; podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo; exit 1
+            screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo) || { echo "the task's screen could not be read"; exit 1; }
+            printf '%s\n' "$screen" | grep -qE '5,?555' && exit 0
+            printf 'screen:\n%s\n' "$screen"; exit 1
             """
         When a script runs "porelo task remove busy --force"
         And a script runs "porelo project remove busy --force"

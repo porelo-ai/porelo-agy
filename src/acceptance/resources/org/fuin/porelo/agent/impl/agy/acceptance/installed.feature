@@ -16,7 +16,7 @@ Feature: The provider-independent adapter on a machine
         When a script runs "/usr/libexec/porelo/adapters/agy/adapter describe"
         Then it exits zero
         And its output contains '"adapter":"agy"'
-        And its output contains '"name":"agent","contract":"Agent","version":7'
+        And its output contains '"name":"agent","contract":"Agent","version":"8.0"'
         And its output contains '"image-layer","headless"'
         And its output contains '"credentialKinds":["oauth","api-key"]'
 

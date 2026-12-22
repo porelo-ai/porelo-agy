@@ -8,7 +8,7 @@ import org.fuin.porelo.agent.api.ContainerFile;
 import org.fuin.porelo.agent.api.ContainerSetup;
 import org.fuin.porelo.agent.api.SetupContext;
 import org.fuin.porelo.agent.support.ContainerSetupChecks;
-import org.fuin.porelo.wire.Json;
+import org.fuin.porelo.contracts.base.Json;
 import org.fuin.porelo.wire.LimitFactors;
 import org.jspecify.annotations.Nullable;
 

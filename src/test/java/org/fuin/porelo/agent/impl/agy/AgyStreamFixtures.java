@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
-import org.fuin.porelo.wire.Json;
+import org.fuin.porelo.contracts.base.Json;
 
 /** Reads shortened records from the pinned CLI's stream. */
 final class AgyStreamFixtures {

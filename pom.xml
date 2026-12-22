@@ -50,6 +50,10 @@
 
         <porelo.version>0.5.1-SNAPSHOT</porelo.version>
 
+        <!-- Porelo's JSON reader and the type of a contract, published by porelo-contracts and
+             versioned with it. -->
+        <porelo.contracts.version>0.1.0-SNAPSHOT</porelo.contracts.version>
+
         <!-- The provider wire-format readers the agent's usage is read with, published by
              porelo-adapters and versioned with it. -->
         <porelo.agent.wire.version>0.5.1-SNAPSHOT</porelo.agent.wire.version>
@@ -68,12 +72,12 @@
              so check-linkage refuses it. -->
         <package.glibc.ceiling>2.41</package.glibc.ceiling>
 
-        <!-- The Porelo this adapter works with: Porelo's package provides porelo-agent-protocol
-             at the agent contract version it speaks, and Porelo refuses an agent that describes
-             another version, older or newer, so the packages require exactly the version of
-             the API's AgentContracts.AGENT this adapter is built on. PackageProtocolCheck holds
-             the built packages to the API. -->
-        <agent.protocol.version>7</agent.protocol.version>
+        <!-- The Porelo this adapter works with: Porelo's package provides porelo-agent-protocol at
+             the major of the agent contract it speaks, and Porelo refuses an agent that describes
+             another major, so the packages require exactly the major of the API's
+             AgentContracts.AGENT this adapter is built on. PackageProtocolCheck holds the built
+             packages to the API. -->
+        <agent.protocol.version>8</agent.protocol.version>
 
         <!-- porelo-parent refuses every Porelo artifact but the agent contract's, so a dependency on
              Porelo's implementation fails the build before anything compiles. -->
@@ -122,6 +126,12 @@
         <dependency>
             <groupId>org.fuin.porelo</groupId>
             <artifactId>porelo-agent-support</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.fuin.porelo</groupId>
+            <artifactId>porelo-contracts-base</artifactId>
+            <version>${porelo.contracts.version}</version>
         </dependency>
 
         <dependency>
@@ -454,7 +464,8 @@
                                     <group>root</group>
                                     <license>true</license>
                                 </entry>
-                                <!-- The classes of porelo-wire and porelo-wire-adapter in the executable are under this one. -->
+                                <!-- The classes of porelo-wire, porelo-wire-adapter and the porelo-contracts artifacts in the executable
+                                     are under this one. -->
                                 <entry>
                                     <name>/usr/share/licenses/${project.artifactId}/LICENSE.Apache-2.0</name>
                                     <file>${project.basedir}/LICENSE-Apache-2.0</file>

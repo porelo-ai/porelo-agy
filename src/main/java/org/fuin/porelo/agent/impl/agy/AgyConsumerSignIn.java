@@ -9,8 +9,8 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.agent.support.BoundedFiles;
-import org.fuin.porelo.wire.Json;
-import org.fuin.porelo.wire.JsonException;
+import org.fuin.porelo.contracts.base.Json;
+import org.fuin.porelo.contracts.base.JsonException;
 
 /** A validated consumer sign-in, read without exposing credential bytes in diagnostics. */
 record AgyConsumerSignIn(String access, String refresh, String expiresAt) {

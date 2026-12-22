@@ -10,12 +10,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import org.fuin.porelo.agent.api.AgentProtocol;
+import org.fuin.porelo.agent.api.AgentCallFailed;
 import org.fuin.porelo.agent.api.Credential;
 import org.fuin.porelo.agent.api.InstalledAgent;
 import org.fuin.porelo.agent.api.ProviderRoute;
-import org.fuin.porelo.wire.Json;
-import org.fuin.porelo.wire.varlink.VarlinkException;
+import org.fuin.porelo.contracts.base.Json;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -82,8 +81,12 @@ class NativeProtocolCheck {
                         directory.resolve("s-bad"))) {
             assertThatThrownBy(() -> agent.extractCredential(directory))
                     .as("malformed sign-in input fails across the native protocol")
-                    .isInstanceOf(VarlinkException.class)
-                    .hasMessageContaining(AgentProtocol.INTERFACE + ".Failed")
+                    .isInstanceOfSatisfying(
+                            AgentCallFailed.class,
+                            failed ->
+                                    assertThat(failed.errorName())
+                                            .as("the agent answered an error of its contract")
+                                            .isEqualTo("Failed"))
                     .satisfies(
                             error -> {
                                 final StringWriter trace = new StringWriter();

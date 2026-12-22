@@ -10,10 +10,10 @@ import java.util.function.Consumer;
 import org.fuin.porelo.agent.api.Agent;
 import org.fuin.porelo.agent.api.AgentContracts;
 import org.fuin.porelo.agent.api.RunRequest;
+import org.fuin.porelo.contracts.base.Function;
 import org.fuin.porelo.wire.LimitFactors;
 import org.fuin.porelo.wire.adapter.AdapterDescription;
 import org.fuin.porelo.wire.adapter.FunctionNotSupported;
-import org.fuin.porelo.wire.adapter.ServiceContract;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -69,8 +69,9 @@ class AgyAgentDescribeTest {
                 .singleElement()
                 .satisfies(
                         service -> {
-                            assertThat(service.name()).isEqualTo(AgentContracts.AGENT.name());
-                            assertThat(service.version()).isEqualTo(AgentContracts.AGENT.version());
+                            assertThat(service.name()).isEqualTo(AgentContracts.AGENT.service());
+                            assertThat(service.version()).isEqualTo(AgentContracts.AGENT.major());
+                            assertThat(service.minor()).isEqualTo(AgentContracts.AGENT.minor());
                         });
     }
 
@@ -97,7 +98,7 @@ class AgyAgentDescribeTest {
     @Test
     void namesEveryFunctionItServes() {
 
-        for (final ServiceContract.Function function : AgentContracts.AGENT.functions()) {
+        for (final Function function : AgentContracts.AGENT.functions()) {
             if (service().functions().contains(function.name())) {
                 continue;
             }

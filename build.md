@@ -2,7 +2,7 @@
 
 Build with GraalVM and `./mvnw -U -B -s settings.xml verify`. The native executable and Debian/RPM
 packages are built by `./mvnw -U -B -s settings.xml -Pnative,dist verify` and require
-`porelo (>= 0.5.1~snapshot.318)`. Main dependencies are the latest published Porelo agent API and
+`porelo (>= 0.5.1~snapshot.718)`. Main dependencies are the latest published Porelo agent API and
 wire snapshot selected by the imported BOM, and `porelo-contracts-base` at the version `porelo.contracts.version` names; no Porelo implementation checkout is required.
 
 ## Building in a task

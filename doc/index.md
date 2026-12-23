@@ -32,7 +32,7 @@ then:
 sudo apt install porelo-agent-agy      # or: sudo dnf install porelo-agent-agy
 ```
 
-It needs Porelo 0.5.1~snapshot.318 or newer. `porelo agents` lists it at once; nothing has to be
+It needs Porelo 0.5.1~snapshot.718 or newer. `porelo agents` lists it at once; nothing has to be
 registered.
 
 ## How it works

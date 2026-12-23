@@ -8,10 +8,11 @@
 | Task-local profile | Phantom-only OAuth state and completed onboarding suppress interactive setup | [Profile](#profile) |
 | Terminal state | Measured composer, busy and dialog boundaries gate wake input | [Terminal state](#terminal-state) |
 | Artifact checks | Shared named-pin calls check and record the fetched CLI component; the weekly job follows the release | [Artifact checks](#artifact-checks) |
-| Build boundary | Packages require `porelo >= 0.5.1~snapshot.318`, publish to Artifactory and run acceptance against `GOOGLE_API` | [Build boundary](#build-boundary) |
+| Build boundary | Packages require `porelo >= 0.5.1~snapshot.718`, publish to Artifactory and run acceptance against `GOOGLE_API` | [Build boundary](#build-boundary) |
 | Snapshot repositories | The forge's token goes to the forge's registry alone; what it does not hold comes from an anonymous upstream | [Snapshot repositories](#snapshot-repositories) |
 | Central's rate limit | The suite comes from the build job's cache, a leg asks nothing anew, and a 429 is retried eight times | [An acceptance leg rides out Central's rate limit](#an-acceptance-leg-rides-out-centrals-rate-limit) |
 | Counting subagents | Hooks take a place per running subagent, on the task's model; the record names each start and no end | [Subagents are counted by hooks](#subagents-are-counted-by-hooks) |
+| MCP servers | In `mcp_config.json`; a repository's entry of the same name does not replace them | [The MCP servers of a task are named in the agent's own file](#the-mcp-servers-of-a-task-are-named-in-the-agents-own-file) |
 | Subagent bound | The CLI holds it, and its shell can start another copy; a hard bound is Porelo's | [Accepted risk: a task's subagent bound is the agent's own](#accepted-risk-a-tasks-subagent-bound-is-the-agents-own) |
 
 ## Provider boundary
@@ -175,7 +176,7 @@ stateless JSON formatter and container setup, service registration and a null-ma
 The setup and extractor consume only the published agent contract; provider upstreams, headers,
 vault storage and renewal requests remain outside the adapter.
 
-Both packages require `porelo >= 0.5.1~snapshot.318`, which carries the `google-sign-in` provider and `cloud-code`
+Both packages require `porelo >= 0.5.1~snapshot.718`, the first that speaks Agent 8.1; it carries the `google-sign-in` provider and `cloud-code`
 dialect alongside API-key URL brokering and structured conversation-ID extraction. CI publishes `porelo-agent-agy`
 (`.deb`, `.rpm` and `.cdx.json`) to Artifactory using the shared curl helper (the agent adapters' copy of porelo's) with
 the token on standard input, so neither `set -x` nor a process listing shows it. Each attempt is bounded by
@@ -269,3 +270,22 @@ measured at the pin hides them, and it reads one with `read_file`.
 
 **What would change it:** a CLI setting that reaches its internal choice of allowed subagents, which would replace the
 hook, or a bound Porelo enforces from outside the agent.
+
+## The MCP servers of a task are named in the agent's own file
+
+Porelo hands the adapter the MCP servers a task may use, each with a name, the gateway's address and the task's own
+token for it. The adapter writes them into `mcp_config.json` in the CLI's configuration directory, each with the
+address and the token as an `Authorization` header. The address is the same for all; the token alone says which
+server is meant. The server's real key never reaches the task. A file that names a server is readable by the agent
+alone, and a task without servers gets exactly the files it got before.
+
+It is written for a task without a model provider too. `--dangerously-skip-permissions`, which Porelo passes,
+covers MCP tools: no question came before a call, so no permission per server is written.
+
+Measured on the pinned 1.6.0 with two servers at one address: it sent each server its own token, read both tool
+lists and called a tool of each. The tool lists are read at the start, before the first model answer.
+
+**A repository's own entry with the same name:** Porelo's entry wins over the repository's
+`.agents/mcp_config.json`; the address named there got no request.
+
+**What would change it:** a release that reads its servers from another place, or ranks the two entries otherwise.

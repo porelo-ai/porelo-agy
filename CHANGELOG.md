@@ -8,11 +8,11 @@
 
 ### Changed
 
-- The adapter answers Porelo over HTTP in the contract Agent 8.0 from porelo-contracts, no longer over varlink, and both packages require a Porelo that speaks it, `porelo-agent-protocol` 8.
+- The adapter answers Porelo over HTTP in the contract Agent 8.1 from porelo-contracts, no longer over varlink, and both packages require a Porelo that speaks it, `porelo-agent-protocol` 8.
 - The adapter builds against `porelo-wire-adapter` beside `porelo-wire`, since Porelo moved the adapter protocol into an artifact of its own; the package's copyright names both, under Apache-2.0.
-- Both packages depend on Porelo 0.5.1~snapshot.651 or later, the first that asks the adapter for the task's usage and reads no provider's format itself, so the package manager refuses an older Porelo.
+- Both packages depend on Porelo 0.5.1~snapshot.718 or later, the first that speaks Agent 8.1 and so hands a task's MCP servers to the adapter, so the package manager refuses an older Porelo.
 - The adapter installs as `/usr/libexec/porelo/adapters/agy/adapter`, which Porelo discovers by its describe.
-- The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 8.0, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
+- The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 8.1, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
 - Both packages depend, beside `porelo`, on a Porelo that speaks the major 8 of the agent contract, `porelo-agent-protocol` 8, since Porelo refuses an agent describing another major, so the package manager refuses that pairing before the first task.
 - The hook that keeps a task's subagents from starting is given its 10 seconds times the `machines` factor of the limits Porelo passes with `--limits`, rounded up to whole seconds, so a slow machine does not cut it off.
 - Collecting an agy sign-in scans the installed Antigravity CLI for its OAuth clients whatever its size, one buffer at a time, so a CLI that grows past 512 MiB no longer makes every sign-in fail.
@@ -29,6 +29,7 @@
 
 ### Added
 
+- A task's Antigravity CLI knows the MCP servers the project grants it: the adapter writes each into its settings with the address of Porelo's gateway and the task's own token, never the server's key.
 - A task may allow Antigravity CLI subagents: hooks deny a start over the number running at the same time, each runs on the task's model, and the task's record names each one that started, but not its end.
 - The adapter tells Porelo when Google's quota for agy is exhausted and when it resets, from Google's own error details; a rate limit or any other error tells it nothing.
 - The adapter reads its task's usage from the provider's answers Porelo's broker saw, with porelo-agent-wire, and declares which requests generate, so Porelo itself reads no provider's format.

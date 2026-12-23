@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.agent.api.ContainerFile;
 import org.fuin.porelo.agent.api.ContainerSetup;
+import org.fuin.porelo.agent.api.McpServer;
 import org.fuin.porelo.agent.api.SetupContext;
 import org.fuin.porelo.agent.support.ContainerSetupChecks;
 import org.fuin.porelo.contracts.base.Json;
@@ -46,6 +47,9 @@ public final class AgyContainerSetup implements ContainerSetup {
 
     /** Where the CLI reads the hooks of the account it runs in. */
     static final String HOOKS = "/home/agent/.gemini/config/hooks.json";
+
+    /** Where the CLI reads its MCP servers. */
+    static final String MCP_SERVERS = "/home/agent/.gemini/config/mcp_config.json";
 
     /**
      * The answer of the hook that keeps a subagent from starting. No CLI setting turns them off or
@@ -201,6 +205,23 @@ public final class AgyContainerSetup implements ContainerSetup {
     /** {@inheritDoc} */
     @Override
     public List<ContainerFile> files(SetupContext context) {
+        final List<McpServer> servers = CHECKS.mcpServers(context.mcpServers());
+        final List<ContainerFile> files = filesWithoutServers(context);
+        return servers.isEmpty() ? files : with(files, mcpServers(servers));
+    }
+
+    private static ContainerFile mcpServers(List<McpServer> servers) {
+        final Map<String, Object> entries = new LinkedHashMap<>();
+        for (final McpServer server : servers) {
+            final Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("serverUrl", server.address());
+            entry.put("headers", Map.of("Authorization", "Bearer " + server.token()));
+            entries.put(server.name(), entry);
+        }
+        return ContainerFile.secret(MCP_SERVERS, json(Map.of("mcpServers", entries)));
+    }
+
+    private List<ContainerFile> filesWithoutServers(SetupContext context) {
         final List<ContainerFile> hooks = hooks(context.subagents());
         if (context.endpoint().isEmpty() && context.token().isEmpty()) {
             return hooks;

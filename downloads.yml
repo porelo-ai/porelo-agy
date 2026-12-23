@@ -1,7 +1,7 @@
 # Every outside host the Build, its tests and the update workflow fetch from, and how each fetch is made.
 hosts:
   # The Antigravity CLI, fetched into the task image by Porelo's image build and named by the agent definition, which
-  # holds its digest. The pinned GraalVM comes from here too, through porelo-machines, whose pin and second copy are
+  # holds its digest. shfmt and the pinned GraalVM come from here too; their pins and second copies are
   # porelo-buildtools' own.
   - host: github.com
     kind: file

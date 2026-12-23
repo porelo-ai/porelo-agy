@@ -70,7 +70,8 @@ user-info request to `www.googleapis.com` tolerates that refusal and proceeds th
 ## Commands
 
 Antigravity CLI uses `-p` for unattended work, `--conversation` to resume a recorded session,
-`--model` for model selection, `--verbose`, and `--output-format json` for structured turn output.
+`--model` for model selection, and `--output-format stream-json` for structured turn output. It has no
+flag for verbose output and exits with 2 on one it does not know, so the definition names none.
 The sandboxed launch passes `--dangerously-skip-permissions` rather than `--mode auto`, because
 `--mode auto` emits a warning on API-key and standard accounts while `--dangerously-skip-permissions`
 combined with `"toolPermission": "always-proceed"` suppresses tool and command confirmation prompts.

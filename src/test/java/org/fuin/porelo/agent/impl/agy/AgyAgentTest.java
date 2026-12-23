@@ -116,14 +116,14 @@ class AgyAgentTest {
                                         null,
                                         true,
                                         true)))
-                .as("fresh unattended command uses stream-json output and -p")
+                .as(
+                        "asked for verbose output, it adds no flag, since the CLI has none and would exit")
                 .isEqualTo(
                         List.of(
                                 "agy",
                                 "--dangerously-skip-permissions",
                                 "--model",
                                 "gemini-4-argon-medium",
-                                "--verbose",
                                 "--output-format",
                                 "stream-json",
                                 "-p",

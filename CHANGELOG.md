@@ -67,6 +67,7 @@
 
 ### Fixed
 
+- The definition no longer names a flag for verbose output, which Antigravity CLI does not know, so an unattended run asked for it starts instead of ending with exit code 2.
 - A Google sign-in renews on the host: the login hands Porelo every OAuth client id and secret the
   installed CLI holds, each id whole, so Porelo picks the pair the sign-in was granted to. Before,
   the first id and the first secret were taken, a pair Google refuses with `invalid_client`.

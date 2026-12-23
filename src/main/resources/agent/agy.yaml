@@ -33,7 +33,6 @@ effort:
 headless:
     prompt_flag: "-p"
     model_flag: "--model"
-    verbose_flag: "--verbose"
     output_format_flags: ["--output-format", "stream-json"]
 
 session:

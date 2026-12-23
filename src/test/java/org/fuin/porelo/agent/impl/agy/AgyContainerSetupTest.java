@@ -91,6 +91,49 @@ class AgyContainerSetupTest {
         }
     }
 
+    // Harm: a task allowing some runs without a count, or with another number than its own.
+    @Test
+    void countsTheSubagentsOfATaskThatAllowsSomeWhicheverWayItIsSignedIn() {
+        for (final List<String> signIn :
+                List.of(
+                        List.of("", "", "", ""),
+                        List.of("task-token", "api-key", "http://127.0.0.1:1/v1", "google"),
+                        List.of("task-token", "oauth", "http://127.0.0.1:1/v1", "google"))) {
+            final List<ContainerFile> given =
+                    new AgyContainerSetup()
+                            .files(
+                                    new SetupContext(
+                                            signIn.get(0),
+                                            signIn.get(1),
+                                            "/workspace",
+                                            signIn.get(2),
+                                            signIn.get(3),
+                                            3));
+            assertThat(given)
+                    .as("the hooks and their script for " + signIn)
+                    .extracting(ContainerFile::path)
+                    .contains(AgyContainerSetup.HOOKS, AgyContainerSetup.COUNT_SCRIPT);
+            final Map<?, ?> events =
+                    (Map<?, ?>)
+                            ((Map<?, ?>) Json.parse(content(given, AgyContainerSetup.HOOKS)))
+                                    .get("counted-subagents");
+            assertThat(String.valueOf(events.get("PreToolUse")))
+                    .contains(
+                            "matcher=run_workflow|browser_subagent|define_subagent",
+                            "exec sh " + AgyContainerSetup.COUNT_SCRIPT + " start 3");
+            assertThat(String.valueOf(events.get("Stop")))
+                    .contains("exec sh " + AgyContainerSetup.COUNT_SCRIPT + " stopped 3");
+        }
+    }
+
+    private static String content(final List<ContainerFile> files, final String path) {
+        return files.stream()
+                .filter(file -> file.path().equals(path))
+                .findFirst()
+                .orElseThrow()
+                .content();
+    }
+
     @Test
     void writesNoSetupFilesWhenNeitherEndpointNorTokenIsProvided() {
         assertThat(files("", ""))

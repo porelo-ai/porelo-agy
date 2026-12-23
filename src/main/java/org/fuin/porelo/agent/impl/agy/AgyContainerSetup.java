@@ -1,8 +1,12 @@
 package org.fuin.porelo.agent.impl.agy;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.agent.api.ContainerFile;
 import org.fuin.porelo.agent.api.ContainerSetup;
@@ -58,9 +62,17 @@ public final class AgyContainerSetup implements ContainerSetup {
     private static final String SUBAGENT_TOOLS =
             "invoke_subagent|run_workflow|browser_subagent|define_subagent|manage_subagents";
 
+    /** Not measured, so denied at every number. */
+    private static final String UNCOUNTED_TOOLS = "run_workflow|browser_subagent|define_subagent";
+
+    /** The script that counts the subagents of a task that allows some. */
+    static final String COUNT_SCRIPT = "/home/agent/.gemini/config/porelo-subagents.sh";
+
     private static final ContainerSetupChecks CHECKS = new ContainerSetupChecks("Antigravity CLI");
 
     private final String noSubagents;
+
+    private final long hookTimeoutSeconds;
 
     /** Creates a container setup with every time limit at its default. */
     public AgyContainerSetup() {
@@ -73,23 +85,79 @@ public final class AgyContainerSetup implements ContainerSetup {
      * @param limits The factors; the deny hook's timeout follows {@code machines}.
      */
     public AgyContainerSetup(LimitFactors limits) {
-        noSubagents = json(noSubagents(ContainerSetupChecks.hookTimeoutSeconds(limits)));
+        hookTimeoutSeconds = ContainerSetupChecks.hookTimeoutSeconds(limits);
+        noSubagents = json(noSubagents(hookTimeoutSeconds));
     }
 
     // Inline, since a ContainerFile carries no executable bit.
     private static Map<String, Object> noSubagents(long timeoutSeconds) {
-        final Map<String, Object> hook = new LinkedHashMap<>();
-        hook.put("type", "command");
-        hook.put("command", DENY_COMMAND);
-        hook.put("timeout", timeoutSeconds);
+        return Map.of(
+                "no-subagents",
+                Map.of(
+                        "PreToolUse",
+                        List.of(on(SUBAGENT_TOOLS, handler(DENY_COMMAND, timeoutSeconds)))));
+    }
+
+    private static Map<String, Object> countedSubagents(int limit, long timeoutSeconds) {
+        final Map<String, Object> events = new LinkedHashMap<>();
+        events.put(
+                "PreToolUse",
+                List.of(
+                        on(UNCOUNTED_TOOLS, handler(DENY_COMMAND, timeoutSeconds)),
+                        on("invoke_subagent", count("start", limit, timeoutSeconds)),
+                        on("manage_subagents", count("manage", limit, timeoutSeconds)),
+                        on("send_message", count("message", limit, timeoutSeconds))));
+        events.put(
+                "PostToolUse",
+                List.of(
+                        on("invoke_subagent", count("started", limit, timeoutSeconds)),
+                        on("manage_subagents", count("managed", limit, timeoutSeconds)),
+                        on("send_message", count("messaged", limit, timeoutSeconds))));
+        events.put("Stop", List.of(count("stopped", limit, timeoutSeconds)));
+        return Map.of("counted-subagents", events);
+    }
+
+    // exec keeps the CLI the script's parent in every shell; the script counts per start of the
+    // CLI.
+    private static Map<String, Object> count(String event, int limit, long timeoutSeconds) {
+        return handler("exec sh " + COUNT_SCRIPT + " " + event + " " + limit, timeoutSeconds);
+    }
+
+    private static Map<String, Object> on(String tools, Map<String, Object> handler) {
         final Map<String, Object> entry = new LinkedHashMap<>();
-        entry.put("matcher", SUBAGENT_TOOLS);
-        entry.put("hooks", List.of(hook));
-        final Map<String, Object> rule = new LinkedHashMap<>();
-        rule.put("PreToolUse", List.of(entry));
-        final Map<String, Object> root = new LinkedHashMap<>();
-        root.put("no-subagents", rule);
-        return root;
+        entry.put("matcher", tools);
+        entry.put("hooks", List.of(handler));
+        return entry;
+    }
+
+    private static Map<String, Object> handler(String command, long timeoutSeconds) {
+        final Map<String, Object> handler = new LinkedHashMap<>();
+        handler.put("type", "command");
+        handler.put("command", command);
+        handler.put("timeout", timeoutSeconds);
+        return handler;
+    }
+
+    private List<ContainerFile> hooks(int subagents) {
+        return subagents == 0
+                ? List.of(ContainerFile.of(HOOKS, noSubagents))
+                : List.of(
+                        ContainerFile.of(
+                                HOOKS, json(countedSubagents(subagents, hookTimeoutSeconds))),
+                        ContainerFile.of(COUNT_SCRIPT, countScript()));
+    }
+
+    private static String countScript() {
+        final String resource = "agent/agy/porelo-subagents.sh";
+        try (final InputStream stream =
+                AgyContainerSetup.class.getClassLoader().getResourceAsStream(resource)) {
+            if (stream == null) {
+                throw new AgentException("Missing Antigravity CLI resource: " + resource);
+            }
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new AgentException("Cannot read Antigravity CLI resource: " + resource, ex);
+        }
     }
 
     private static Map<String, Object> onboarding() {
@@ -133,9 +201,9 @@ public final class AgyContainerSetup implements ContainerSetup {
     /** {@inheritDoc} */
     @Override
     public List<ContainerFile> files(SetupContext context) {
-        final ContainerFile hooks = ContainerFile.of(HOOKS, noSubagents);
+        final List<ContainerFile> hooks = hooks(context.subagents());
         if (context.endpoint().isEmpty() && context.token().isEmpty()) {
-            return List.of(hooks);
+            return hooks;
         }
         CHECKS.endpoint(context.endpoint());
         CHECKS.token(context.token());
@@ -148,19 +216,20 @@ public final class AgyContainerSetup implements ContainerSetup {
             return signedInFiles(context.token(), workspace, hooks);
         }
         final String settings = json(settings("gemini", "Gemini 3.6 Flash (Low)", workspace));
-        return List.of(
+        return with(
+                hooks,
                 ContainerFile.secret("/home/agent/.gemini/antigravity-cli/settings.json", settings),
                 ContainerFile.of(
                         "/home/agent/.gemini/antigravity-cli/cache/onboarding.json",
-                        json(onboarding())),
-                hooks);
+                        json(onboarding())));
     }
 
     private static List<ContainerFile> signedInFiles(
-            String token, String workspace, ContainerFile hooks) {
+            String token, String workspace, List<ContainerFile> hooks) {
         final String settings = json(settings(null, null, workspace));
         final String credential = json(phantomCredential(token));
-        return List.of(
+        return with(
+                hooks,
                 ContainerFile.secret("/home/agent/.gemini/antigravity-cli/settings.json", settings),
                 ContainerFile.secret(
                         "/home/agent/.gemini/antigravity-cli/antigravity-oauth-token", credential),
@@ -168,7 +237,10 @@ public final class AgyContainerSetup implements ContainerSetup {
                         "/home/agent/.gemini/antigravity-cli/cache/onboarding.json",
                         json(onboarding())),
                 ContainerFile.of(
-                        "/home/agent/.gemini/antigravity-cli/jetski_state.pbtxt", POST_ONBOARDING),
-                hooks);
+                        "/home/agent/.gemini/antigravity-cli/jetski_state.pbtxt", POST_ONBOARDING));
+    }
+
+    private static List<ContainerFile> with(List<ContainerFile> hooks, ContainerFile... files) {
+        return Stream.concat(Stream.of(files), hooks.stream()).toList();
     }
 }

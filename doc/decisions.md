@@ -11,6 +11,7 @@
 | Build boundary | Packages require `porelo >= 0.5.1~snapshot.318`, publish to Artifactory and run acceptance against `GOOGLE_API` | [Build boundary](#build-boundary) |
 | Snapshot repositories | The forge's token goes to the forge's registry alone; what it does not hold comes from an anonymous upstream | [Snapshot repositories](#snapshot-repositories) |
 | Central's rate limit | The suite comes from the build job's cache, a leg asks nothing anew, and a 429 is retried eight times | [An acceptance leg rides out Central's rate limit](#an-acceptance-leg-rides-out-centrals-rate-limit) |
+| Counting subagents | Hooks take a place per running subagent, on the task's model; the record names each start and no end | [Subagents are counted by hooks](#subagents-are-counted-by-hooks) |
 | Subagent bound | The CLI holds it, and its shell can start another copy; a hard bound is Porelo's | [Accepted risk: a task's subagent bound is the agent's own](#accepted-risk-a-tasks-subagent-bound-is-the-agents-own) |
 
 ## Provider boundary
@@ -198,16 +199,40 @@ fetched the suite's dependencies. Three things answer it:
 leg's. A request Central refuses for longer than three minutes still fails the build, now after a wait
 instead of at once. How a long `Retry-After` is bounded was not measured.
 
+## Subagents are counted by hooks
+
+Antigravity CLI has no setting that counts subagents. `AgyContainerSetup` therefore writes hooks, measured on 1.6.0:
+
+- **At 0** a `PreToolUse` hook denies every tool that starts or manages one.
+- **Above 0** the script `porelo-subagents.sh` takes a place before `invoke_subagent`, and denies the start with a
+  reason when none is free; the agent then waits and starts it again. `run_workflow`, `browser_subagent` and
+  `define_subagent` stay denied, since what they start was not measured.
+- **A place is a directory**, taken by the `mkdir` that makes it: hooks do run at the same moment, and a lock held by
+  a hook cut off at its timeout would let every later start through.
+- **A place is freed** by the subagent's `Stop` once it is fully idle, by a start that failed, and by a kill, which
+  sends no `Stop`. A message to one that has ended runs it again, so it takes a place or is denied, and one that failed
+  gives it back.
+- **The count belongs to one start of the CLI**, its process and start time, so a run that was cut off holds nothing.
+- **A subagent starts none of its own and manages no other**: both are denied to any conversation but the first.
+- **Not measured:** whether a subagent that ends by a provider error or a cancelled turn sends a `Stop`. If not, its
+  place stays taken until the CLI starts again: fewer run, never more.
+
+**A subagent uses the task's model.** `invoke_subagent` has an argument `Model` by which the agent can choose another;
+the hook sets it to `inherit`, the caller's.
+
+**The task's record names each subagent by its role when it started, and no end.** The stream names a start only; the
+end and the subagent's own tool calls are nowhere in it. Their tokens are in the task's usage, which counts every
+request.
+
+**What would change it:** a CLI setting that counts subagents, or a stream that names their end.
+
 ## Accepted risk: a task's subagent bound is the agent's own
 
-Antigravity CLI has no setting that turns subagents off or counts them, so `agy.yaml` declares off alone. At 0,
-`AgyContainerSetup` writes a `PreToolUse` hook that denies `invoke_subagent`, `run_workflow`,
-`browser_subagent`, `define_subagent` and `manage_subagents`, and Porelo refuses a task that allows more.
+The number a task allows is held by the hooks above, inside the CLI.
 
-**The exposure:** the agent has a shell and can start another copy of the CLI. Its skills are not switched off: nothing
-measured at the pin hides them, and it reads one with `read_file`. The acceptance scenario rests on what the model
-says, since the CLI's output is the agent's text alone. Whether the CLI leaves something to count from outside was
-not measured.
+**The exposure:** the agent has a shell and can start another copy of the CLI, whose subagents are counted apart, and it
+can change its own hooks and the count. The CLI lets a call through when a hook fails or runs into its timeout. Its skills are not switched off: nothing
+measured at the pin hides them, and it reads one with `read_file`.
 
 **Why it stays:** the container, not the CLI, is the boundary of a task, and a bound the agent cannot leave is Porelo's own to set, outside this repository.
 

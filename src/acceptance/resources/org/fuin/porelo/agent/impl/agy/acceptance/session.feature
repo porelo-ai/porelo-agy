@@ -46,6 +46,37 @@ Feature: An unattended task continues its recorded conversation
         Then it exits zero
 
     @slow
+    Scenario: a task that allows two subagents never runs three at the same time
+        Given a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
+        And the vault holds the value of "GEMINI_API_KEY" as "google" of kind "api-key"
+        And a project called "pair" of class "guarded" with a file in it
+        # Counted from outside while they run: each runs a sleep of a length nothing else in the container has.
+        When a script runs:
+            """
+            set -u
+            since=$(date -u +%Y-%m-%dT%H:%M:%SZ); seen=$(mktemp)
+            (while :; do podman top porelo-pair_duo args 2>/dev/null | grep -cE '^sleep 9 *$' >> "$seen"; sleep 1; done) >/dev/null 2>&1 &
+            watch=$!; trap 'kill "$watch"; rm -f "$seen"' EXIT
+            timeout 400 porelo task start duo --project pair --repository pair --subagents 2 --agent agy --provider google --model ${PORELO_E2E_MODEL} --prompt 'Start four subagents named one, two, three and four, all in one message. Each runs the shell command "sleep 9; echo marker" in the foreground and answers with its output. If a start is denied, wait until one has ended and start that one again. Answer DONE when all four have answered.'
+            echo "start exit $?"
+            most=$(sort -n "$seen" | tail -n 1); echo "the most sleeps at the same time: ${most:-none}"
+            porelo task status duo --json > "$seen.status"; porelo task records --project pair --since "$since" --json > "$seen.records"
+            python3 - "$seen.status" "$seen.records" <<'P'
+            import json, sys
+            found = json.load(open(sys.argv[2]))
+            calls = [c for r in (found["records"] if isinstance(found, dict) else found) for c in r["toolCalls"]]
+            subs = [c for c in calls if c["kind"] == "sub-agent"]
+            print("sub-agents in the record:", sorted(str(c["subAgent"]) for c in subs))
+            sys.exit(0 if len(subs) == 4 and all(c["subAgent"] for c in subs) else 1)
+            P
+            checked=$?; rm -f "$seen.status" "$seen.records"
+            [ "$checked" -eq 0 ] && [ "${most:-0}" -eq 2 ]
+            """
+        Then it exits zero
+        When a script runs "porelo project remove pair --force"
+        Then it exits zero
+
+    @slow
     Scenario: An unattended task remembers across a stop and restart
         Given a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
         And the vault holds the value of "GEMINI_API_KEY" as "google" of kind "api-key"

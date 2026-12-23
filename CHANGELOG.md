@@ -29,6 +29,7 @@
 
 ### Added
 
+- A task may allow Antigravity CLI subagents: hooks deny a start over the number running at the same time, each runs on the task's model, and the task's record names each one that started, but not its end.
 - The adapter tells Porelo when Google's quota for agy is exhausted and when it resets, from Google's own error details; a rate limit or any other error tells it nothing.
 - The adapter reads its task's usage from the provider's answers Porelo's broker saw, with porelo-agent-wire, and declares which requests generate, so Porelo itself reads no provider's format.
 - Asked for the provider `google-sign-in`, the adapter answers the sign-in named so, as Porelo's listing of what can be carried to a host asks, and asked for any other provider it answers nothing.

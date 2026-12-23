@@ -6,9 +6,9 @@ binary: agy
 
 config_dir: "~/.gemini/antigravity-cli"
 
-# What this adapter can hold a task to: off, by a hook AgyContainerSetup writes. No CLI setting counts
-# subagents, so Porelo refuses a task allowing more than 0.
-subagents: off
+# No CLI setting counts subagents, so hooks AgyContainerSetup writes do: at 0 they deny every start, above 0 they
+# keep the number running at the same time to what the task allows.
+subagents: count
 
 login:
     arguments: []

@@ -227,9 +227,10 @@ class AgyAgentTest {
     }
 
     @Test
-    void declaresThatItCanOnlySwitchSubagentsOff() {
+    void takesATaskThatAllowsSubagents() {
 
-        assertThat(new AgyAgent().definition().subagents())
-                .isEqualTo(org.fuin.porelo.agent.api.SubagentLimit.OFF);
+        assertThat(new AgyAgent().definition().subagents().enforces(2))
+                .as("Porelo refuses every start above 0 of an agent that cannot count")
+                .isTrue();
     }
 }

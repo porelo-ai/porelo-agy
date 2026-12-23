@@ -1,5 +1,6 @@
 package org.fuin.porelo.agent.impl.agy;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,6 +26,58 @@ public final class AgyToolEvents {
      */
     public static List<ToolEvent> read(String line) {
         final Map<?, ?> record = AgyJsonFormatter.parseObject(line.strip());
+        if (record != null
+                && "step_update".equals(record.get("event"))
+                && record.get("step_update") instanceof Map<?, ?> step
+                && "subagent".equals(step.get("step_type"))) {
+            return subagents(step);
+        }
+        return tool(record);
+    }
+
+    /**
+     * The sub-agents a step started. Its DONE says that they were started, so it is their start;
+     * their end and their own tool calls are nowhere in the stream. A denied start ends ERROR.
+     */
+    private static List<ToolEvent> subagents(Map<?, ?> step) {
+        if (!"DONE".equals(step.get("state"))
+                || !(step.get("subagent_info") instanceof Map<?, ?> info)
+                || !(info.get("subagents") instanceof List<?> started)) {
+            return List.of();
+        }
+        final List<ToolEvent> events = new ArrayList<>();
+        for (final Object value : started) {
+            if (value instanceof Map<?, ?> subagent
+                    && subagent.get("conversation_id") instanceof String conversation
+                    && SessionIds.isId(conversation)) {
+                events.add(
+                        new ToolEvent(
+                                0,
+                                conversation,
+                                Phase.START,
+                                "invoke_subagent",
+                                Kind.SUB_AGENT,
+                                null,
+                                false,
+                                null,
+                                null,
+                                name(subagent.get("role")),
+                                null));
+            }
+        }
+        return List.copyOf(events);
+    }
+
+    /** The name as Porelo keeps one, printable ASCII of at most 128 characters. */
+    private static @Nullable String name(@Nullable Object role) {
+        if (!(role instanceof String name) || name.isBlank()) {
+            return null;
+        }
+        final String printable = name.replaceAll("[^ -~]", "?");
+        return printable.substring(0, Math.min(printable.length(), 128));
+    }
+
+    private static List<ToolEvent> tool(@Nullable Map<?, ?> record) {
         if (record == null
                 || !"step_update".equals(record.get("event"))
                 || !(record.get("step_update") instanceof Map<?, ?> step)

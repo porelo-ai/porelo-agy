@@ -333,4 +333,44 @@ class AgyToolEventsTest {
                 .extracting(ToolEvent::id, ToolEvent::background)
                 .contains(org.assertj.core.groups.Tuple.tuple(CONVERSATION + "/52", true));
     }
+
+    // Harm: a sub-agent that ran is missing in the task's record, or a denied one stands in it.
+    @Test
+    void recordsEachSubAgentThatStartedByItsNameAndNoneThatWasDenied() {
+        final String child = "11111111-2222-3333-4444-555555555555";
+        final String started =
+                "\"subagent_info\":{\"subagents\":[{\"conversation_id\":\""
+                        + child
+                        + "\",\"role\":\"Pr\u00fcfer \ud83d\udd0d\",\"type_name\":\"self\"}]}";
+
+        assertThat(agent.toolEvents(subagentStep("DONE", started)))
+                .containsExactly(
+                        new ToolEvent(
+                                0,
+                                child,
+                                Phase.START,
+                                "invoke_subagent",
+                                Kind.SUB_AGENT,
+                                null,
+                                false,
+                                null,
+                                null,
+                                "Pr?fer ?",
+                                null));
+        assertThat(agent.toolEvents(subagentStep("ACTIVE", started))).as("asked for").isEmpty();
+        assertThat(agent.toolEvents(subagentStep("ERROR", "\"error\":\"denied\"")))
+                .as("denied")
+                .isEmpty();
+    }
+
+    private static String subagentStep(String state, String rest) {
+        return "{\"event\":\"step_update\",\"step_update\":{\"conversation_id\":\""
+                + CONVERSATION
+                + "\",\"step_index\":2,\"step_type\":\"subagent\",\"tool_name\":\"invoke_subagent\","
+                + "\"state\":\""
+                + state
+                + "\","
+                + rest
+                + "}}";
+    }
 }

@@ -19,7 +19,7 @@ env:
     MAVEN_SNAPSHOTS_URL: ${{ vars.MAVEN_SNAPSHOTS_URL }}
     MAVEN_UPSTREAM_SNAPSHOTS_URL: ${{ vars.MAVEN_UPSTREAM_SNAPSHOTS_URL }}
 
-# Read-only for the workflow; the job below takes the two it needs to write, and no more.
+# Read-only: what the job below writes, it writes with the update app's token.
 permissions:
     contents: read
 
@@ -37,10 +37,6 @@ jobs:
         # It updates the central forge only - its pull request, its merge and the bill it compares with are
         # GitHub's and Artifactory's - so it runs only where PORELO_PUBLISH is true.
         if: vars.PORELO_PUBLISH == 'true'
-        # Pushes the pin's branch and opens its pull request: these two, for this job only.
-        permissions:
-            contents: write
-            pull-requests: write
 
         steps:
 
@@ -115,6 +111,19 @@ jobs:
                       echo "proceed=no" >> "$GITHUB_OUTPUT"
                       echo "Antigravity CLI $PINNED is still the newest release."
                       echo "Nothing to do. This is the ordinary outcome of this job."
+                  fi
+
+            # Before anything is built or rented: a request opened without the app could never merge.
+            - name: The update app's secrets are there
+              if: steps.plan.outputs.proceed == 'yes'
+              env:
+                  APP_ID: ${{ secrets.PORELO_UPDATE_APP_ID != '' }}
+                  APP_PRIVATE_KEY: ${{ secrets.PORELO_UPDATE_APP_PRIVATE_KEY != '' }}
+              run: |
+                  set -eu
+                  if [ "$APP_ID" != true ] || [ "$APP_PRIVATE_KEY" != true ]; then
+                      echo "::error::organization secret PORELO_UPDATE_APP_ID or PORELO_UPDATE_APP_PRIVATE_KEY is not available to this repository"
+                      exit 1
                   fi
 
             # ------------------------------------------------------------------ apply
@@ -271,11 +280,24 @@ jobs:
 
             # ------------------------------------------------------------------ ask, or publish
 
+            # An hour's token of the organization's app, for this repository alone, minted after everything downloaded
+            # has run; the action masks it and revokes it when the job ends. A request opened with the workflow's own token would start no Build.
+            - name: The update app's token
+              id: app
+              if: always() && steps.plan.outputs.proceed == 'yes'
+              uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+              with:
+                  # GitHub takes the App ID here too; the input app-id is deprecated.
+                  client-id: ${{ secrets.PORELO_UPDATE_APP_ID }}
+                  private-key: ${{ secrets.PORELO_UPDATE_APP_PRIVATE_KEY }}
+                  permission-contents: write
+                  permission-pull-requests: write
+
             - name: Open the pull request
               id: request
-              if: always() && steps.plan.outputs.proceed == 'yes'
+              if: always() && steps.plan.outputs.proceed == 'yes' && steps.app.outputs.token != ''
               env:
-                  GH_TOKEN: ${{ github.token }}
+                  GH_TOKEN: ${{ steps.app.outputs.token }}
                   TARGET: ${{ steps.plan.outputs.target }}
                   WAS: ${{ steps.detect.outputs.pinned }}
                   JOB_STATUS: ${{ job.status }}
@@ -285,8 +307,10 @@ jobs:
                   if [ "$JOB_STATUS" != success ] && [ -z "${STOP:-}" ]; then
                       STOP="a step before this one ended as $JOB_STATUS"
                   fi
-                  git config user.name 'porelo-update'
-                  git config user.email 'noreply@fuin.org'
+                  BOT='porelo-update[bot]'
+                  BOT_ID="$(gh api "users/porelo-update%5Bbot%5D" --jq .id)"
+                  git config user.name "$BOT"
+                  git config user.email "$BOT_ID+$BOT@users.noreply.github.com"
                   if git diff --quiet; then
                       echo "nothing was written - there is no change to propose"
                       exit 0
@@ -313,6 +337,11 @@ jobs:
                           fi
                           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" >/dev/null
                       fi
+                  fi
+                  # An earlier run may have set this request to merge itself; what this run found decides that anew.
+                  if [ -n "$OPEN" ]; then
+                      MERGES="$(gh pr view "$OPEN" --json autoMergeRequest --jq '.autoMergeRequest != null')"
+                      [ "$MERGES" = false ] || gh pr merge --disable-auto "$OPEN"
                   fi
                   # The checkout keeps no token, so the push alone gets it: through its environment, masked,
                   # never on a command line or in .git/config, and gone before anything else runs.
@@ -363,13 +392,12 @@ jobs:
                   fi
                   echo "opened=yes" >> "$GITHUB_OUTPUT"
 
-            # Auto-merge needs its own token: the default one does not trigger a further workflow.
+            # GitHub merges once the check main requires is green; the push the merge makes builds and publishes.
             - name: Merge, or say why not
               if: always() && steps.request.outputs.opened == 'yes'
               env:
-                  GH_TOKEN: ${{ secrets.PORELO_UPDATE_TOKEN || github.token }}
+                  GH_TOKEN: ${{ steps.app.outputs.token }}
                   AUTO: ${{ vars.PORELO_UPDATE_AUTO_MERGE }}
-                  HAVE_TOKEN: ${{ secrets.PORELO_UPDATE_TOKEN != '' }}
                   TARGET: ${{ steps.plan.outputs.target }}
                   JOB_STATUS: ${{ job.status }}
               run: |
@@ -381,18 +409,32 @@ jobs:
                   if [ -n "${STOP:-}" ]; then
                       echo "Not merging: $STOP."
                       echo "The branch is open for whoever decides it."
+                  elif [ "$GITHUB_REF" != refs/heads/main ]; then
+                      echo "Not merging: this run is on $GITHUB_REF, and the request holds that branch's commits too."
                   elif [ "$AUTO" != "true" ]; then
                       echo "Not merging: the repository variable PORELO_UPDATE_AUTO_MERGE is '${AUTO:-unset}'."
                       echo "Everything passed. Merging the pull request publishes Antigravity CLI $TARGET."
                       echo "Set the variable to 'true' when these runs have been watched enough."
-                  elif [ "$HAVE_TOKEN" != "true" ]; then
-                      echo "::error::PORELO_UPDATE_AUTO_MERGE is on but the secret PORELO_UPDATE_TOKEN is not set."
-                      echo "Merging with the workflow's own token triggers no build, so nothing would be"
-                      echo "published and the run would look successful. Refusing to merge."
-                      exit 1
                   else
-                      gh pr merge --merge --delete-branch "update/antigravity-cli-$TARGET"
-                      echo "Merged. The push to main builds and publishes Antigravity CLI $TARGET."
+                      # Without such a rule nothing holds the request back until its Build is green.
+                      STRICT="$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" --jq 'any(.[];
+                          .type == "required_status_checks"
+                          and .parameters.strict_required_status_checks_policy
+                          and (.parameters.required_status_checks | length > 0))')"
+                      if [ "$STRICT" != true ]; then
+                          echo "::error::no ruleset requires checks on an up-to-date branch of main; the request waits for a person"
+                          exit 1
+                      fi
+                      ID="$(gh pr view "update/antigravity-cli-$TARGET" --json id --jq .id)"
+                      # Not `gh pr merge --auto`, which merges at once where it finds nothing to wait for; this refuses there.
+                      # shellcheck disable=SC2016
+                      gh api graphql --silent -f id="$ID" -f query='
+                          mutation($id: ID!) {
+                              enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) {
+                                  clientMutationId
+                              }
+                          }'
+                      echo "Set to merge once its Build is green. That push to main builds and publishes Antigravity CLI $TARGET."
                   fi
 
             # Red means there is something to look at, and only that.
@@ -401,54 +443,3 @@ jobs:
               run: |
                   echo "::error::$STOP"
                   exit 1
-
-    # It moves the pinned package list by a pull request, whose Build shows it. A request opened without
-    # PORELO_UPDATE_TOKEN starts no Build by itself: a person closes and reopens it, which does.
-    packages:
-        # On GitHub alone, since gh and the token speak to no other forge, and from main alone, which the request is against.
-        if: github.server_url == 'https://github.com' && github.ref == 'refs/heads/main'
-        runs-on: ubuntu-24.04
-        timeout-minutes: 25
-        permissions:
-            contents: write
-            pull-requests: write
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-            - name: The versions the archive offers now
-              run: |
-                  set -euo pipefail
-                  bash .github/scripts/package-list.sh ubuntu-24.04 gcc rpm dpkg zlib1g-dev > "$RUNNER_TEMP/packages.list"
-                  cp "$RUNNER_TEMP/packages.list" packages/ubuntu-24.04.list
-            - name: Open the pull request
-              env:
-                  # A request by the workflow's own token starts no Build.
-                  GH_TOKEN: ${{ secrets.PORELO_UPDATE_TOKEN || github.token }}
-              run: |
-                  set -euo pipefail
-                  if git diff --quiet; then
-                      echo "the list is what the archive offers"
-                      exit 0
-                  fi
-                  git config user.name 'porelo-update'
-                  git config user.email 'noreply@fuin.org'
-                  BRANCH=update/packages-ubuntu-24.04
-                  git checkout -b "$BRANCH"
-                  git commit -am 'Move the pinned Ubuntu 24.04 packages'
-                  OPEN="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
-                  FOUND="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$BRANCH" --jq "map(select(.ref == \"refs/heads/$BRANCH\")) | length")"
-                  if [ "$FOUND" -gt 0 ]; then
-                      # A branch made on an older main holds that main's workflows, which this token may not move.
-                      [ -z "$OPEN" ] || gh pr close "$OPEN" --comment "Run $GITHUB_RUN_NUMBER opens a fresh request."
-                      gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" > /dev/null
-                  fi
-                  # The checkout keeps no token, so the push alone gets it: through its environment, masked.
-                  BASIC="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-                  echo "::add-mask::$BASIC"
-                  GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $BASIC"
-                  export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0
-                  git push origin "$BRANCH"
-                  unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 BASIC
-                  gh pr create --title 'Move the pinned Ubuntu 24.04 packages' --head "$BRANCH" --base main \
-                      --body 'The versions the archive offers now, resolved by the update workflow.'

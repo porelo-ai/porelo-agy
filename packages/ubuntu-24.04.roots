@@ -1,0 +1,4 @@
+gcc
+rpm
+dpkg
+zlib1g-dev

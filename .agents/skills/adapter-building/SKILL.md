@@ -3,7 +3,7 @@ name: adapter-building
 description: Rules shared by the Porelo agent adapter repositories: building an adapter against the published agent API, and measuring what an agent asks at first run. Use when building, changing or measuring an agent adapter.
 ---
 
-> **BEGIN Shared Skill adapter-building** · sha256 `36c2d45c50f1499f` · changed 2026-11-20T07:25Z
+> **BEGIN Shared Skill adapter-building** · sha256 `f2b8df3c182a9ccb` · changed 2026-12-23T14:26Z
 
 # adapter-building
 
@@ -18,9 +18,9 @@ description: Rules shared by the Porelo agent adapter repositories: building an 
   a plugin dependency of the exec plugin, so it never becomes a dependency of the package.
 - **No test names the pinned version**: the update job bumps `agent.cli.version`, filtering carries
   it into the definition, and `PinAgreementTest` checks the pin against the pom.
-- **A gate in the update job that stops reaches a person only through its pull request**, and
-  `${{ github.token }}` may not open one unless the organization allows it; otherwise the request
-  step needs `secrets.PORELO_UPDATE_TOKEN`, as the merge step uses.
+- **A gate in the update job that stops reaches a person only through its pull request**, which the job
+  opens with the update app's installation token, since a request opened with `${{ github.token }}`
+  starts no Build.
 - **Skills used:** `graal`, `java-code-review`, `test-quality`, `security-audit`,
   `concurrency-review`, `clean-code`, `solid-principles`.
 
@@ -35,4 +35,4 @@ description: Rules shared by the Porelo agent adapter repositories: building an 
 - **Porelo's acceptance suite runs a stub agent without dialogs**, so what a real agent asks is checked
   only in the adapter's repository.
 
-> **END Shared Skill adapter-building** · sha256 `36c2d45c50f1499f`
+> **END Shared Skill adapter-building** · sha256 `f2b8df3c182a9ccb`

@@ -77,8 +77,8 @@ jobs:
             # the Developer Certificate of Origin; Dependabot's and GitHub's own commits are exempt by the author and
             # committer they record. The repository's own workflow opens its pull requests from a branch only a holder
             # of write access can push, so those are from inside, though GitHub names their author a contributor.
-            # Dependabot's pull requests are from inside too: GitHub alone sets the login dependabot[bot], which
-            # nobody outside can claim.
+            # Dependabot's pull requests are from inside too, and those of the organization's app porelo-update: GitHub
+            # alone sets the logins dependabot[bot] and porelo-update[bot], which nobody outside can claim.
             # The host's forge names no author association at all; there too only write access pushes a branch of the
             # same repository, and only the person's approval merges it, so such a pull request is from inside.
             - name: The pull request's commit messages
@@ -96,9 +96,7 @@ jobs:
                   outside=--outside
                   if [ "$PR_REPOSITORY" = "$GITHUB_REPOSITORY" ]; then
                       case "$PR_ASSOCIATION" in OWNER | MEMBER) outside= ;; esac
-                      if [ "$PR_AUTHOR" = 'github-actions[bot]' ] || [ "$PR_AUTHOR" = 'dependabot[bot]' ]; then
-                          outside=
-                      fi
+                      case "$PR_AUTHOR" in 'github-actions[bot]' | 'dependabot[bot]' | 'porelo-update[bot]') outside= ;; esac
                       if [ "$PR_SERVER" != 'https://github.com' ]; then
                           outside=
                       fi

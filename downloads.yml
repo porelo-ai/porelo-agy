@@ -60,11 +60,12 @@ hosts:
     mechanism: none
     reason: No second copy, by decision.
 
-  # The base of the task image porelo.yml describes; Porelo's image build fetches it, nothing here does.
+  # The base of the task image porelo.yml describes, which Porelo's image build fetches, and the image packages.yml
+  # installs a moved package list in, by digest.
   - host: docker.io
     kind: image
     mechanism: none
-    reason: Porelo itself pulls the task image's base and asks no second source; a copy would never be read.
+    reason: Porelo itself pulls the task image's base and asks no second source; a day without the package job's moves no list.
 
 check:
   - .github/scripts

@@ -7,7 +7,8 @@ on:
     push:
         branches: [main]
         tags: ['v*']
-        paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**']
+        # packages/: the request that moved the list has built the same tree already.
+        paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**', 'packages/**']
     pull_request:
         branches: ['**']
         paths-ignore: ['**/*.md', 'mkdocs.yml', 'doc/**', '.github/**']

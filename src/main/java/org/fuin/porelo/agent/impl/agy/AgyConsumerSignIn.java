@@ -1,6 +1,8 @@
 package org.fuin.porelo.agent.impl.agy;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -14,8 +16,14 @@ import org.fuin.porelo.contracts.base.JsonException;
 
 /** A validated consumer sign-in, read without exposing credential bytes in diagnostics. */
 record AgyConsumerSignIn(String access, String refresh, String expiresAt) {
-    /** The file in the configuration directory that holds the consumer sign-in. */
+    /** The older token file. */
     static final String TOKEN_FILE = "antigravity-oauth-token";
+
+    /** The token file of a sign-in made with Antigravity CLI 1.6.0; a brokered task gets it. */
+    static final String UNIFIED_TOKEN_FILE = "antigravity-oauth-token-unified";
+
+    /** Empty; while it is there, Antigravity CLI uses only the unified sign-in. */
+    static final String UNIFIED_SESSION_FILE = "antigravity-oauth-token-unified-session";
 
     /** Longest token file read, in bytes; a larger one is refused. */
     static final int MAX_TOKEN_BYTES = 1024 * 1024;
@@ -35,10 +43,22 @@ record AgyConsumerSignIn(String access, String refresh, String expiresAt) {
      */
     static Optional<AgyConsumerSignIn> readIn(Path directory) {
         return BoundedFiles.requireRegular(
-                        directory.resolve(TOKEN_FILE),
-                        MAX_TOKEN_BYTES,
-                        "Antigravity CLI OAuth token file")
+                        tokenFile(directory), MAX_TOKEN_BYTES, "Antigravity CLI OAuth token file")
                 .map(AgyConsumerSignIn::parse);
+    }
+
+    /**
+     * Returns the file that holds the sign-in Antigravity CLI uses, chosen as the CLI does: the
+     * unified one while its session file is there, else the older one.
+     *
+     * @param directory The configuration directory.
+     * @return The file, which may be missing.
+     */
+    static Path tokenFile(final Path directory) {
+        return directory.resolve(
+                Files.exists(directory.resolve(UNIFIED_SESSION_FILE), LinkOption.NOFOLLOW_LINKS)
+                        ? UNIFIED_TOKEN_FILE
+                        : TOKEN_FILE);
     }
 
     /**

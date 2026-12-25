@@ -109,6 +109,26 @@ class AgyFindingsTest {
         extractorTakes();
     }
 
+    // Prevents a sign-in Antigravity CLI 1.6.0 made from going unoffered.
+    @Test
+    void aUnifiedSignInIsCarriable() throws IOException {
+        final Path unified = config.resolve("antigravity-oauth-token-unified");
+        Files.writeString(unified, login(SECRET, SECRET, EXPIRY));
+        Files.createFile(config.resolve("antigravity-oauth-token-unified-session"));
+
+        assertThat(find())
+                .as("the file the CLI uses is the one offered")
+                .contains(
+                        new Finding(
+                                What.SIGN_IN,
+                                config.toRealPath().resolve(unified.getFileName()).toString(),
+                                SignedIn.SIGNED_IN,
+                                true,
+                                "google-sign-in",
+                                Kind.SUBSCRIPTION));
+        extractorTakes();
+    }
+
     // Prevents a renewable sign-in whose access token ran out from being said not carriable.
     @Test
     void anExpiredAccessTokenIsStillCarriable() throws IOException {

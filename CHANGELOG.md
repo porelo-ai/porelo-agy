@@ -60,14 +60,16 @@
   started without an explicit `--model` flag do not default to a zero-quota Pro model.
 - Google sign-in as the default `google-sign-in` provider, with the `cloud-code` dialect routed
   through `CLOUD_CODE_URL` alongside Gemini API-key routing. `AgyCredentialExtractor` reads
-  `antigravity-oauth-token` and the installed CLI's OAuth clients for host-side renewal; the login
+  the CLI's token file and the installed CLI's OAuth clients for host-side renewal; the login
   wrapper collects them only in a throwaway login container. `AgyContainerSetup` writes a
-  phantom-only `antigravity-oauth-token` and completed post-onboarding state for signed-in tasks.
+  phantom-only `antigravity-oauth-token-unified` and completed post-onboarding state for signed-in tasks.
   The task firewall also refuses `www.googleapis.com` and `antigravity-unleash.goog`.
 - The package carries the full license texts of what its executable compiles in from outside Porelo - SnakeYAML, JSpecify and the GraalVM runtime - in `THIRD-PARTY-NOTICES`, in its doc directory and as an RPM license file, and its Debian copyright names them.
 
 ### Fixed
 
+- A Google sign-in made with Antigravity CLI 1.6.0 is kept: `porelo vault login agy` and `porelo vault import agy` read the file that CLI writes it to, and the older file where the CLI still uses that one; before, a login that had gone through ended with nothing stored.
+- A task signed in with Google gets the sign-in in the form Antigravity CLI 1.6.0 writes itself, still with the phantom token alone, so the CLI tells Google which kind of account signed in.
 - The definition no longer names a flag for verbose output, which Antigravity CLI does not know, so an unattended run asked for it starts instead of ending with exit code 2.
 - A Google sign-in renews on the host: the login hands Porelo every OAuth client id and secret the
   installed CLI holds, each id whole, so Porelo picks the pair the sign-in was granted to. Before,

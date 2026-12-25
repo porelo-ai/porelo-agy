@@ -313,8 +313,8 @@ class AgyContainerSetupTest {
                                         "google-sign-in"));
         assertThat(files)
                 .as(
-                        "the sign-in profile has settings, token, onboarding, post-onboarding state and the hook")
-                .hasSize(5);
+                        "the sign-in profile has settings, token, onboarding, post-onboarding state, the sign-in's session and the hook")
+                .hasSize(6);
         final ContainerFile settings = files.get(0);
         assertThat(settings.path())
                 .as("settings stay in the task profile")
@@ -335,7 +335,7 @@ class AgyContainerSetupTest {
         final ContainerFile token = files.get(1);
         assertThat(token.path())
                 .as("the CLI reads the task-local sign-in file")
-                .isEqualTo("/home/agent/.gemini/antigravity-cli/antigravity-oauth-token");
+                .isEqualTo("/home/agent/.gemini/antigravity-cli/antigravity-oauth-token-unified");
         assertThat(token.ownerOnly()).as("the phantom credential is owner-only").isTrue();
         assertThat(Json.parse(token.content()))
                 .as(
@@ -344,6 +344,8 @@ class AgyContainerSetupTest {
                         Map.of(
                                 "auth_method",
                                 "consumer",
+                                "unified",
+                                true,
                                 "token",
                                 Map.of(
                                         "access_token",
@@ -384,6 +386,12 @@ class AgyContainerSetupTest {
         assertThat(state.content().split("MIGRATION_STATUS_COMPLETED", -1))
                 .as("all three migrations are complete")
                 .hasSize(4);
+        final ContainerFile session = files.get(4);
+        assertThat(session.path())
+                .as("without its session file the CLI is not signed in with the unified sign-in")
+                .isEqualTo(
+                        "/home/agent/.gemini/antigravity-cli/antigravity-oauth-token-unified-session");
+        assertThat(session.content()).as("the session file is empty, as the CLI's own").isEmpty();
     }
 
     @Test

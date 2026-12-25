@@ -186,6 +186,8 @@ public final class AgyContainerSetup implements ContainerSetup {
         return settings;
     }
 
+    private static final String CLI_DIRECTORY = "/home/agent/.gemini/antigravity-cli/";
+
     private static Map<String, Object> phantomCredential(String token) {
         final Map<String, Object> access = new LinkedHashMap<>();
         access.put("access_token", token);
@@ -193,6 +195,7 @@ public final class AgyContainerSetup implements ContainerSetup {
         access.put("expiry", "2099-01-01T00:00:00Z");
         final Map<String, Object> credential = new LinkedHashMap<>();
         credential.put("auth_method", "consumer");
+        credential.put("unified", true);
         credential.put("token", access);
         return credential;
     }
@@ -253,12 +256,13 @@ public final class AgyContainerSetup implements ContainerSetup {
                 hooks,
                 ContainerFile.secret("/home/agent/.gemini/antigravity-cli/settings.json", settings),
                 ContainerFile.secret(
-                        "/home/agent/.gemini/antigravity-cli/antigravity-oauth-token", credential),
+                        CLI_DIRECTORY + AgyConsumerSignIn.UNIFIED_TOKEN_FILE, credential),
                 ContainerFile.of(
                         "/home/agent/.gemini/antigravity-cli/cache/onboarding.json",
                         json(onboarding())),
                 ContainerFile.of(
-                        "/home/agent/.gemini/antigravity-cli/jetski_state.pbtxt", POST_ONBOARDING));
+                        "/home/agent/.gemini/antigravity-cli/jetski_state.pbtxt", POST_ONBOARDING),
+                ContainerFile.secret(CLI_DIRECTORY + AgyConsumerSignIn.UNIFIED_SESSION_FILE, ""));
     }
 
     private static List<ContainerFile> with(List<ContainerFile> hooks, ContainerFile... files) {

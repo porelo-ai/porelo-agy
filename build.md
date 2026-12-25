@@ -29,12 +29,13 @@ To verify the Google sign-in path end to end with a dedicated Google AI account 
    is echoed or placed on a command line): `porelo vault init && porelo vault unlock`.
 3. Preview the login without starting a container: `porelo vault login agy --dry-run`.
 4. Run `porelo vault login agy`:
-   - At `Select login method: > 1. Google OAuth`, press `Enter`.
+   - At `Select login method: > 1. Continue with Google`, press `Enter`.
    - Open the printed `https://accounts.google.com/o/oauth2/auth?...` URL in a browser signed into
      the dedicated Google AI account and approve access; Google redirects to
      `https://antigravity.google/oauth-callback` and displays an authorization code.
    - Paste that authorization code at `authorization code...` in the terminal and press `Enter`.
-   - Once the CLI writes `antigravity-oauth-token`, Porelo collects `antigravity-oauth-token`,
+   - Confirm the plan the CLI then shows with `Enter`.
+   - Once the CLI writes `antigravity-oauth-token-unified` and its session file, Porelo collects the sign-in,
      `.client-ids` and `.client-secrets`, picks the client that renews the sign-in, stores it in the
      encrypted vault and removes the login container
      automatically.
@@ -42,7 +43,7 @@ To verify the Google sign-in path end to end with a dedicated Google AI account 
    `expires_at` and `token_url`.
 6. Run a signed-in task in `default`:
    `porelo task start check -p default -r default --agent agy --clearance deny -P "Reply with the single word PORELOOAUTH and nothing else."`
-   and verify that the response contains `PORELOOAUTH`, that `.gemini/antigravity-cli/antigravity-oauth-token` in the agent's home
+   and verify that the response contains `PORELOOAUTH`, that `.gemini/antigravity-cli/antigravity-oauth-token-unified` in the agent's home
    in `porelo-default-check` holds only the `porelo_pt_` phantom token and `2099-01-01T00:00:00Z`,
    and that no refresh token, ID token, `.client-ids` or `.client-secrets` file exists in `.gemini/antigravity-cli` in the agent's home.
 7. Remove the task and disposable vault:

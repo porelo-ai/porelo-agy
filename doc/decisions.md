@@ -25,8 +25,9 @@ because the CLI appends the dialect path itself. API keys use `GEMINI_API_KEY`; 
 explicit API-key choice.
 
 `AgyCredentialExtractor` verifies that the configuration directory and every file it reads are
-regular and contain no symbolic links along their path, reads `antigravity-oauth-token` of at most
-one mebibyte, validates the consumer access and refresh tokens and converts its ISO-8601 expiry to
+regular and contain no symbolic links along their path, reads the token file the CLI itself uses
+(`antigravity-oauth-token-unified` while `antigravity-oauth-token-unified-session` lies beside it, else
+`antigravity-oauth-token`) of at most one mebibyte, validates the consumer access and refresh tokens and converts its ISO-8601 expiry to
 epoch milliseconds. It collects every client ID and every client secret from `.client-ids` and
 `.client-secrets` first, then a profile-local `antigravity` binary, then
 the installed `/usr/local/lib/agy/antigravity`; a single `.client-id` or `.client-secret` from an older image is
@@ -143,9 +144,11 @@ started without an explicit `--model` flag default to a free-tier model rather t
 model.
 
 For `oauth`, settings omit `modelProvider` and `model` so the CLI uses Cloud Code Assist. The
-owner-only `antigravity-oauth-token` contains only `auth_method: consumer`, the phantom access
-token, `token_type: Bearer` and `expiry: 2099-01-01T00:00:00Z`; it contains no refresh token,
-ID token or client secret. Alongside the same onboarding cache, non-secret `jetski_state.pbtxt`
+owner-only `antigravity-oauth-token-unified` contains only `auth_method: consumer`, `unified: true`,
+the phantom access token, `token_type: Bearer` and `expiry: 2099-01-01T00:00:00Z`; it contains no refresh
+token, ID token, client secret, account name or plan. The empty `antigravity-oauth-token-unified-session`
+beside it makes the CLI use it. This is the form the CLI writes after its own sign-in; given the older
+`antigravity-oauth-token`, it leaves out of its requests which kind of account signed in. Alongside the same onboarding cache, non-secret `jetski_state.pbtxt`
 completes welcome, usage mode, agent configuration, workspace selection and migrations 3, 4 and 5.
 A shell with neither endpoint nor token receives no setup files.
 

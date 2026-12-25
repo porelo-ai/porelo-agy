@@ -5,7 +5,7 @@
 You want `agy` to work with your Google account, its default provider.
 
 1. Run `porelo vault login agy`. To see first what it will do, run it with `--dry-run`.
-2. At `Select login method: > 1. Google OAuth`, press `Enter`.
+2. At `Select login method: > 1. Continue with Google`, press `Enter`.
 3. Open the `https://accounts.google.com/...` link it prints in a browser and approve access.
 4. Google shows an authorization code. Paste it into the terminal and press `Enter`.
 

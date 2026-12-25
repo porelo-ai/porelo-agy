@@ -114,6 +114,43 @@ class AgyConsumerSignInTest {
         refuses(directory);
     }
 
+    // Antigravity CLI 1.6.0 writes a Google sign-in here; missing it, a login that went through
+    // stores nothing.
+    @Test
+    void aUnifiedSignInWithItsSessionIsTheOneTheCliUses() throws IOException {
+        writeLogin();
+        Files.writeString(
+                directory.resolve("antigravity-oauth-token-unified"),
+                login("unified-access", "unified-refresh", EXPIRY));
+        Files.createFile(directory.resolve("antigravity-oauth-token-unified-session"));
+        assertThat(AgyConsumerSignIn.read(directory).orElseThrow().access())
+                .as("the unified sign-in is taken before the older one")
+                .isEqualTo("unified-access");
+    }
+
+    // Without its session file the CLI is not signed in with it, so its tokens may be a signed-out
+    // account's.
+    @Test
+    void aUnifiedSignInWithoutItsSessionIsNotUsed() throws IOException {
+        Files.writeString(
+                directory.resolve("antigravity-oauth-token-unified"),
+                login("unified-access", "unified-refresh", EXPIRY));
+        assertThat(AgyConsumerSignIn.read(directory)).as("no session, no sign-in").isEmpty();
+        writeLogin();
+        assertThat(AgyConsumerSignIn.read(directory).orElseThrow().access())
+                .as("the older sign-in is the one in use")
+                .isEqualTo(ACCESS);
+    }
+
+    @Test
+    void aUnifiedTokenSymlinkCannotReadAnotherCredential() throws IOException {
+        final Path other =
+                Files.writeString(directory.resolve("other"), login(ACCESS, REFRESH, EXPIRY));
+        Files.createSymbolicLink(directory.resolve("antigravity-oauth-token-unified"), other);
+        Files.createFile(directory.resolve("antigravity-oauth-token-unified-session"));
+        refuses(directory);
+    }
+
     @Test
     void aTokenSymlinkCannotReadAnotherCredential() throws IOException {
         final Path other =

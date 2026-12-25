@@ -17,8 +17,9 @@ contract.
 
 - **Google sign-in (`google-sign-in`) is the default provider.** `porelo vault login agy` runs the CLI's
   attended login; `--dry-run` previews it.
-- **The extractor reads the consumer sign-in** from `.gemini/antigravity-cli/antigravity-oauth-token` in the
-  home and collects every OAuth client ID and secret of the installed CLI.
+- **The extractor reads the consumer sign-in the CLI uses** from `.gemini/antigravity-cli` in the home:
+  `antigravity-oauth-token-unified` while `antigravity-oauth-token-unified-session` lies beside it, else
+  `antigravity-oauth-token`. It collects every OAuth client ID and secret of the installed CLI.
 - **Porelo's login tries them with the fresh sign-in** and keeps the pair that renews it, for encrypted
   host-side renewal.
 - **The login wrapper writes `.client-ids` and `.client-secrets` only in the throwaway login container**; it
@@ -31,9 +32,9 @@ contract.
 ## Signed-in tasks
 
 - **They use the `cloud-code` dialect** through `CLOUD_CODE_URL`.
-- **They receive only a phantom access token** in an owner-only `antigravity-oauth-token`, with a far expiry
-  and completed onboarding state.
-- **No refresh token, ID token or client secret enters the task profile.**
+- **They receive only a phantom access token** in an owner-only `antigravity-oauth-token-unified`, the form
+  Antigravity CLI 1.6.0 writes itself, with its empty session file, a far expiry and completed onboarding state.
+- **No refresh token, ID token, client secret, account name or plan enters the task profile.**
 
 ## The API-key path
 

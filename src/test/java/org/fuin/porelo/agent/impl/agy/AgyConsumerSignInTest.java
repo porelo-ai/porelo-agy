@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.fuin.porelo.agent.impl.agy.AgyCredentialExtractorTest.CLIENT_ID;
 import static org.fuin.porelo.agent.impl.agy.AgyCredentialExtractorTest.CLIENT_SECRET;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.fuin.porelo.agent.api.AgentException;
 import org.fuin.porelo.contracts.base.Json;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,6 +29,11 @@ class AgyConsumerSignInTest {
     private static final String REFRESH = "refresh-secret-marker";
     private static final String EXPIRY = "2026-10-22T09:58:00Z";
     @TempDir Path directory;
+
+    @BeforeEach
+    void openTheSession() throws IOException {
+        Files.createFile(directory.resolve("antigravity-oauth-token-unified-session"));
+    }
 
     @Test
     void aMissingLoginLeavesNothingToImport() {
@@ -114,61 +121,73 @@ class AgyConsumerSignInTest {
         refuses(directory);
     }
 
-    // Antigravity CLI 1.6.0 writes a Google sign-in here; missing it, a login that went through
-    // stores nothing.
+    // Prevents the older form from being stored: a task would present it to Google as the new one.
     @Test
-    void aUnifiedSignInWithItsSessionIsTheOneTheCliUses() throws IOException {
-        writeLogin();
+    void aSignInOfAnOlderCliIsRefusedAndSaysToSignInAgain() throws IOException {
+        Files.delete(directory.resolve("antigravity-oauth-token-unified-session"));
         Files.writeString(
-                directory.resolve("antigravity-oauth-token-unified"),
-                login("unified-access", "unified-refresh", EXPIRY));
-        Files.createFile(directory.resolve("antigravity-oauth-token-unified-session"));
+                directory.resolve("antigravity-oauth-token"), login(ACCESS, REFRESH, EXPIRY));
+        assertThatThrownBy(() -> AgyConsumerSignIn.read(directory))
+                .as("the person learns why and what to do")
+                .isInstanceOf(AgentException.class)
+                .hasMessageContaining("older Antigravity CLI")
+                .hasMessageContaining("porelo vault login agy --force");
+        refuses(directory);
+    }
+
+    // Prevents a directory that cannot be searched from being said to hold no sign-in.
+    @Test
+    void aDirectoryThatCannotBeSearchedIsRefused() throws IOException {
+        assumeFalse(
+                "root".equals(System.getProperty("user.name")), "root searches every directory");
+        writeLogin();
+        Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rw-------"));
+        try {
+            refuses(directory);
+        } finally {
+            Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    // Prevents an older file left behind from hiding the sign-in the CLI uses.
+    @Test
+    void anOlderFileBesideTheSignInInUseIsIgnored() throws IOException {
+        Files.writeString(
+                directory.resolve("antigravity-oauth-token"),
+                login("older-access", "older", EXPIRY));
+        writeLogin();
         assertThat(AgyConsumerSignIn.read(directory).orElseThrow().access())
-                .as("the unified sign-in is taken before the older one")
-                .isEqualTo("unified-access");
+                .as("the unified sign-in is the one in use")
+                .isEqualTo(ACCESS);
     }
 
     // Without its session file the CLI is not signed in with it, so its tokens may be a signed-out
     // account's.
     @Test
-    void aUnifiedSignInWithoutItsSessionIsNotUsed() throws IOException {
-        Files.writeString(
-                directory.resolve("antigravity-oauth-token-unified"),
-                login("unified-access", "unified-refresh", EXPIRY));
-        assertThat(AgyConsumerSignIn.read(directory)).as("no session, no sign-in").isEmpty();
+    void aSignInWithoutItsSessionIsNotUsed() throws IOException {
         writeLogin();
-        assertThat(AgyConsumerSignIn.read(directory).orElseThrow().access())
-                .as("the older sign-in is the one in use")
-                .isEqualTo(ACCESS);
-    }
-
-    @Test
-    void aUnifiedTokenSymlinkCannotReadAnotherCredential() throws IOException {
-        final Path other =
-                Files.writeString(directory.resolve("other"), login(ACCESS, REFRESH, EXPIRY));
-        Files.createSymbolicLink(directory.resolve("antigravity-oauth-token-unified"), other);
-        Files.createFile(directory.resolve("antigravity-oauth-token-unified-session"));
-        refuses(directory);
+        Files.delete(directory.resolve("antigravity-oauth-token-unified-session"));
+        assertThat(AgyConsumerSignIn.read(directory)).as("no session, no sign-in").isEmpty();
     }
 
     @Test
     void aTokenSymlinkCannotReadAnotherCredential() throws IOException {
         final Path other =
                 Files.writeString(directory.resolve("other"), login(ACCESS, REFRESH, EXPIRY));
-        Files.createSymbolicLink(directory.resolve("antigravity-oauth-token"), other);
+        Files.createSymbolicLink(directory.resolve("antigravity-oauth-token-unified"), other);
         refuses(directory);
     }
 
     @Test
     void aDanglingTokenSymlinkIsNotAnUnfinishedLogin() throws IOException {
         Files.createSymbolicLink(
-                directory.resolve("antigravity-oauth-token"), directory.resolve("missing"));
+                directory.resolve("antigravity-oauth-token-unified"), directory.resolve("missing"));
         refuses(directory);
     }
 
     @Test
     void aTokenDirectoryIsNotARegularCredential() throws IOException {
-        Files.createDirectory(directory.resolve("antigravity-oauth-token"));
+        Files.createDirectory(directory.resolve("antigravity-oauth-token-unified"));
         refuses(directory);
     }
 
@@ -181,7 +200,7 @@ class AgyConsumerSignInTest {
     @Test
     void unreadableCredentialFilesFailWithoutFilesystemDiagnostics() throws IOException {
         writeLogin();
-        final Path file = directory.resolve("antigravity-oauth-token");
+        final Path file = directory.resolve("antigravity-oauth-token-unified");
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("---------"));
         try {
             refuses(directory);
@@ -225,7 +244,7 @@ class AgyConsumerSignInTest {
     }
 
     private void write(String json) throws IOException {
-        Files.writeString(directory.resolve("antigravity-oauth-token"), json);
+        Files.writeString(directory.resolve("antigravity-oauth-token-unified"), json);
     }
 
     static String login(String access, String refresh, String expiry) {

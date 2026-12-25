@@ -156,7 +156,8 @@ class AgyCredentialExtractorTest {
     }
 
     private void write(String json) throws IOException {
-        Files.writeString(directory.resolve("antigravity-oauth-token"), json);
+        Files.writeString(directory.resolve("antigravity-oauth-token-unified"), json);
+        Files.writeString(directory.resolve("antigravity-oauth-token-unified-session"), "");
     }
 
     private static void assertCredential(Credential credential, String expiry) {

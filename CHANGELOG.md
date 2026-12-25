@@ -68,8 +68,9 @@
 
 ### Fixed
 
-- A Google sign-in made with Antigravity CLI 1.6.0 is kept: `porelo vault login agy` and `porelo vault import agy` read the file that CLI writes it to, and the older file where the CLI still uses that one; before, a login that had gone through ended with nothing stored.
+- A Google sign-in made with Antigravity CLI 1.6.0 is kept: `porelo vault login agy` and `porelo vault import agy` read the file that CLI writes it to; before, a login that had gone through ended with nothing stored.
 - A task signed in with Google gets the sign-in in the form Antigravity CLI 1.6.0 writes itself, still with the phantom token alone, so the CLI tells Google which kind of account signed in.
+- A Google sign-in made with an Antigravity CLI before 1.6.0 is refused, with a line that says to sign in again, and no longer offered for import, since a task would present it to Google as the newer kind.
 - The definition no longer names a flag for verbose output, which Antigravity CLI does not know, so an unattended run asked for it starts instead of ending with exit code 2.
 - A Google sign-in renews on the host: the login hands Porelo every OAuth client id and secret the
   installed CLI holds, each id whole, so Porelo picks the pair the sign-in was granted to. Before,

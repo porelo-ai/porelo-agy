@@ -30,6 +30,7 @@ class AgySignInFactsTest {
     @BeforeEach
     void createTheConfigDirectory() throws IOException {
         config = Files.createDirectory(home.resolve("antigravity-cli"));
+        Files.createFile(config.resolve(AgyConsumerSignIn.UNIFIED_SESSION_FILE));
     }
 
     private List<AgySignInFacts> facts() {
@@ -38,7 +39,7 @@ class AgySignInFactsTest {
 
     private void token(final String content) throws IOException {
         Files.setLastModifiedTime(
-                Files.writeString(config.resolve(AgyConsumerSignIn.TOKEN_FILE), content),
+                Files.writeString(config.resolve(AgyConsumerSignIn.UNIFIED_TOKEN_FILE), content),
                 FileTime.from(CHANGED));
     }
 

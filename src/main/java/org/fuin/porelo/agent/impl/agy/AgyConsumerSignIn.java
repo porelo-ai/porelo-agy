@@ -16,7 +16,7 @@ import org.fuin.porelo.contracts.base.JsonException;
 
 /** A validated consumer sign-in, read without exposing credential bytes in diagnostics. */
 record AgyConsumerSignIn(String access, String refresh, String expiresAt) {
-    /** The older token file. */
+    /** The token file of an Antigravity CLI before 1.6.0; its sign-in is not taken. */
     static final String TOKEN_FILE = "antigravity-oauth-token";
 
     /** The token file of a sign-in made with Antigravity CLI 1.6.0; a brokered task gets it. */
@@ -40,10 +40,24 @@ record AgyConsumerSignIn(String access, String refresh, String expiresAt) {
      *
      * @param directory The real configuration directory.
      * @return The sign-in, or empty when the directory holds none.
+     * @throws AgentException If the sign-in in use is an older CLI's: a task presents every sign-in
+     *     as the present CLI's, which that one is not.
      */
     static Optional<AgyConsumerSignIn> readIn(Path directory) {
+        final Path file = tokenFile(directory);
+        if (isOlder(file)) {
+            // Read rather than looked for: a file that cannot be reached is refused, never "none".
+            if (BoundedFiles.requireRegular(
+                            file, MAX_TOKEN_BYTES, "Antigravity CLI OAuth token file")
+                    .isPresent()) {
+                throw new AgentException(
+                        "this Google sign-in comes from an older Antigravity CLI and is not taken;"
+                                + " sign in again with 'porelo vault login agy --force'");
+            }
+            return Optional.empty();
+        }
         return BoundedFiles.requireRegular(
-                        tokenFile(directory), MAX_TOKEN_BYTES, "Antigravity CLI OAuth token file")
+                        file, MAX_TOKEN_BYTES, "Antigravity CLI OAuth token file")
                 .map(AgyConsumerSignIn::parse);
     }
 
@@ -59,6 +73,16 @@ record AgyConsumerSignIn(String access, String refresh, String expiresAt) {
                 Files.exists(directory.resolve(UNIFIED_SESSION_FILE), LinkOption.NOFOLLOW_LINKS)
                         ? UNIFIED_TOKEN_FILE
                         : TOKEN_FILE);
+    }
+
+    /**
+     * Returns whether a token file is an older CLI's, whose sign-in is not taken.
+     *
+     * @param tokenFile What {@link #tokenFile} returned.
+     * @return Whether it is.
+     */
+    static boolean isOlder(final Path tokenFile) {
+        return tokenFile.endsWith(TOKEN_FILE);
     }
 
     /**

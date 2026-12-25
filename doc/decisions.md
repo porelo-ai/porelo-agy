@@ -24,10 +24,15 @@ because the CLI appends the dialect path itself. API keys use `GEMINI_API_KEY`; 
 `GOOGLE_SIGN_IN_TOKEN` and the task-local phantom token file. The `google` provider remains the
 explicit API-key choice.
 
+A sign-in of an Antigravity CLI before 1.6.0, in `antigravity-oauth-token`, is refused with a line that says
+to sign in again, and found but not offered for import. The adapter is not told at a task's start which form a
+stored sign-in has and gives every task the present CLI's, so the older one would be presented to Google as
+something it is not. **Accepted risk:** a record stored from the older form before that refusal is still given
+out so, until its owner signs in again; closing it needs Porelo to pass the form on.
+
 `AgyCredentialExtractor` verifies that the configuration directory and every file it reads are
 regular and contain no symbolic links along their path, reads the token file the CLI itself uses
-(`antigravity-oauth-token-unified` while `antigravity-oauth-token-unified-session` lies beside it, else
-`antigravity-oauth-token`) of at most one mebibyte, validates the consumer access and refresh tokens and converts its ISO-8601 expiry to
+(`antigravity-oauth-token-unified` while `antigravity-oauth-token-unified-session` lies beside it) of at most one mebibyte, validates the consumer access and refresh tokens and converts its ISO-8601 expiry to
 epoch milliseconds. It collects every client ID and every client secret from `.client-ids` and
 `.client-secrets` first, then a profile-local `antigravity` binary, then
 the installed `/usr/local/lib/agy/antigravity`; a single `.client-id` or `.client-secret` from an older image is

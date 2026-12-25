@@ -21,13 +21,21 @@ Feature: An imported Google sign-in is kept as the provider's record and never r
       # The client lists the installed CLI would yield, as stand-ins of their shape; no CLI is installed on the host.
       printf '123456789012-%s.apps.googleusercontent.com\n' "$(printf 'a%.0s' $(seq 32))" > "$dir/.client-ids"
       printf 'GOC''SPX-%s\n' "$(printf 'c%.0s' $(seq 28))" > "$dir/.client-secrets"
-      chmod 600 "$dir/antigravity-oauth-token"
+      # The form of a CLI before 1.6.0 is refused; the same sign-in in the present form is then taken.
+      porelo vault import agy --config-dir "$dir" --provider google-sign-in; echo "older exit $?"
+      echo "older stored $(porelo credentials list --json | grep -c google-sign-in)"
+      mv "$dir/antigravity-oauth-token" "$dir/antigravity-oauth-token-unified"
+      : > "$dir/antigravity-oauth-token-unified-session"
+      chmod 600 "$dir/antigravity-oauth-token-unified"
       porelo vault import agy --config-dir "$dir" --provider google-sign-in; echo "exit $?"
       rm -r "$dir"
       porelo credentials list --json | python3 -c 'import json, sys; text = sys.stdin.read(); print(text); [print("record", e["name"], e["type"], e.get("for", {}).get("adapter", "-")) for e in json.loads(text)]'
       """
     Then it exits zero
     And its output contains "exit 0"
+    And its output contains "comes from an older Antigravity CLI"
+    And its output does not contain "older exit 0"
+    And its output has a line matching "older stored 0"
     And its output contains "is not renewed and ends when its token does"
     And its output has a line matching "record google-sign-in-oauth oauth google-sign-in"
     And its output does not contain "stand-in-access-token"

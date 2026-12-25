@@ -34,6 +34,7 @@ class AgyFindingsTest {
     @BeforeEach
     void createTheConfigDirectory() throws IOException {
         config = Files.createDirectory(home.resolve("antigravity-cli"));
+        Files.createFile(config.resolve(AgyConsumerSignIn.UNIFIED_SESSION_FILE));
     }
 
     static String login(final String access, final String refresh, final String expiry) {
@@ -47,7 +48,7 @@ class AgyFindingsTest {
     }
 
     private void token(final String content) throws IOException {
-        Files.writeString(config.resolve(AgyConsumerSignIn.TOKEN_FILE), content);
+        Files.writeString(config.resolve(AgyConsumerSignIn.UNIFIED_TOKEN_FILE), content);
     }
 
     private List<Finding> find() {
@@ -55,7 +56,7 @@ class AgyFindingsTest {
     }
 
     private String tokenPath() throws IOException {
-        return config.toRealPath().resolve(AgyConsumerSignIn.TOKEN_FILE).toString();
+        return config.toRealPath().resolve(AgyConsumerSignIn.UNIFIED_TOKEN_FILE).toString();
     }
 
     private Finding configuration() throws IOException {
@@ -109,24 +110,29 @@ class AgyFindingsTest {
         extractorTakes();
     }
 
-    // Prevents a sign-in Antigravity CLI 1.6.0 made from going unoffered.
+    // Prevents an older CLI's sign-in from being offered, which an import refuses.
     @Test
-    void aUnifiedSignInIsCarriable() throws IOException {
-        final Path unified = config.resolve("antigravity-oauth-token-unified");
-        Files.writeString(unified, login(SECRET, SECRET, EXPIRY));
-        Files.createFile(config.resolve("antigravity-oauth-token-unified-session"));
+    void aSignInOfAnOlderCliIsFoundButNotOffered() throws IOException {
+        Files.delete(config.resolve(AgyConsumerSignIn.UNIFIED_SESSION_FILE));
+        final Path older = config.resolve("antigravity-oauth-token");
+        Files.writeString(older, login(SECRET, SECRET, EXPIRY));
+        // With its client lists there, only the older form is left to refuse.
+        Files.writeString(config.resolve(".client-ids"), AgyCredentialExtractorTest.CLIENT_ID);
+        Files.writeString(
+                config.resolve(".client-secrets"), AgyCredentialExtractorTest.CLIENT_SECRET);
 
         assertThat(find())
-                .as("the file the CLI uses is the one offered")
-                .contains(
+                .as("signed in, said not to be importable")
+                .containsExactly(
+                        configuration(),
                         new Finding(
                                 What.SIGN_IN,
-                                config.toRealPath().resolve(unified.getFileName()).toString(),
+                                config.toRealPath().resolve(older.getFileName()).toString(),
                                 SignedIn.SIGNED_IN,
-                                true,
+                                false,
                                 "google-sign-in",
                                 Kind.SUBSCRIPTION));
-        extractorTakes();
+        extractorRefuses();
     }
 
     // Prevents a renewable sign-in whose access token ran out from being said not carriable.
@@ -200,7 +206,7 @@ class AgyFindingsTest {
     // Prevents a directory in the token file's place from being taken for a sign-in.
     @Test
     void aTokenDirectoryIsNotSignedIn() throws IOException {
-        Files.createDirectory(config.resolve(AgyConsumerSignIn.TOKEN_FILE));
+        Files.createDirectory(config.resolve(AgyConsumerSignIn.UNIFIED_TOKEN_FILE));
 
         assertThat(find()).contains(signIn(tokenPath(), SignedIn.NOT_SIGNED_IN));
     }
@@ -209,7 +215,7 @@ class AgyFindingsTest {
     @Test
     void aLinkedTokenFileIsNotFollowed() throws IOException {
         final Path other = Files.writeString(home.resolve("other"), login(SECRET, SECRET, EXPIRY));
-        Files.createSymbolicLink(config.resolve(AgyConsumerSignIn.TOKEN_FILE), other);
+        Files.createSymbolicLink(config.resolve(AgyConsumerSignIn.UNIFIED_TOKEN_FILE), other);
 
         assertThat(find())
                 .as("what the link leads to is not read, so it cannot be told")
@@ -233,7 +239,7 @@ class AgyFindingsTest {
     void anUnreadableTokenFileCannotSay() throws IOException {
         assumeFalse("root".equals(System.getProperty("user.name")), "root reads every file");
         token(login(SECRET, SECRET, EXPIRY));
-        final Path file = config.resolve(AgyConsumerSignIn.TOKEN_FILE);
+        final Path file = config.resolve(AgyConsumerSignIn.UNIFIED_TOKEN_FILE);
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("---------"));
         try {
             assertThat(find())

@@ -68,7 +68,13 @@ final class AgyFindings implements Finder {
             case ABSENT -> {}
             case UNREADABLE -> findings.add(sign(path, SignedIn.CANNOT_SAY, null, null));
             case UNUSABLE -> findings.add(sign(path, SignedIn.NOT_SIGNED_IN, null, null));
-            case SIGNED_IN -> findings.add(sign(path, SignedIn.SIGNED_IN, true, Kind.SUBSCRIPTION));
+            case SIGNED_IN ->
+                    findings.add(
+                            sign(
+                                    path,
+                                    SignedIn.SIGNED_IN,
+                                    !AgyConsumerSignIn.isOlder(file.path()),
+                                    Kind.SUBSCRIPTION));
         }
     }
 

@@ -32,8 +32,9 @@ class NativeProtocolCheck {
 
     @Test
     void theNativeProtocolRetainsTheSignInAndItsRenewalAttributes() throws Exception {
+        Files.createFile(directory.resolve("antigravity-oauth-token-unified-session"));
         Files.writeString(
-                directory.resolve("antigravity-oauth-token"),
+                directory.resolve("antigravity-oauth-token-unified"),
                 AgyConsumerSignInTest.login(
                         "synthetic-access-token",
                         "synthetic-refresh-token",
@@ -69,8 +70,9 @@ class NativeProtocolCheck {
 
     @Test
     void theNativeProtocolRefusesAMalformedCredentialWithoutEchoingSecrets() throws Exception {
+        Files.createFile(directory.resolve("antigravity-oauth-token-unified-session"));
         Files.writeString(
-                directory.resolve("antigravity-oauth-token"),
+                directory.resolve("antigravity-oauth-token-unified"),
                 "{\"auth_method\":\"consumer\",\"token\":{\"access_token\":\"access-secret-marker\\n"
                         + "\"}}");
         Files.writeString(directory.resolve(".client-ids"), IDS + "\n");

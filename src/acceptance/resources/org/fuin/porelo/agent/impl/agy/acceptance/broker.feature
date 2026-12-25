@@ -2,9 +2,9 @@ Feature: The brokering path works end to end, without an account
 
     The vault holds a deliberately fake Google API key, so the provider answers with an error.
     That rejection is the proof, not the failure: it is the provider rejecting a bad key rather
-    than the proxy rejecting the token, so the relay carried the request and the broker swapped the
-    credential in on the way out. Only a 200 needs an account, which is what the credential feature
-    is for.
+    than the proxy rejecting the token, so the request reached the task's own broker at its host
+    address and the broker swapped the credential in on the way out. Only a 200 needs an account,
+    which is what the credential feature is for.
 
     The fake key must not look like a real one: it is searched for inside the container.
 

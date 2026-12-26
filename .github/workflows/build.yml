@@ -145,7 +145,7 @@ jobs:
                   OFFLINE: ${{ steps.pins.outputs.moved == 'no' && '--offline' || '' }}
               run: |
                   set -eu
-                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin ${OFFLINE:+"$OFFLINE"} --pin agy
+                  java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin ${OFFLINE:+"$OFFLINE"} --pin agy-amd64
             # What the native build and the package checks run, where the runner's image lacks it: the part of the pinned
             # list that is not installed, so a pin never downgrades what the image ships.
             - name: The tools the packages are built and read with
@@ -311,31 +311,35 @@ jobs:
                   # A job run again replaces what its first attempt left.
                   overwrite: true
 
-            - name: The image the .rpm is installed in
+            # Not on the runner itself: Porelo needs podman 5, and the runner's Ubuntu has 4.
+            - name: The images the packages are installed in
               id: image
               if: env.PUBLISH_ONLY != 'true'
-              run: echo "reference=$(cat .github/images/fedora)" >> "$GITHUB_OUTPUT"
+              run: |
+                  { echo 'references<<EOF'; cat .github/images/ubuntu .github/images/fedora; echo EOF; } >> "$GITHUB_OUTPUT"
 
             - if: env.PUBLISH_ONLY != 'true'
               uses: ./.github/actions/porelo-fetch/image
               with:
-                  references: ${{ steps.image.outputs.reference }}
+                  references: ${{ steps.image.outputs.references }}
                   skopeo-version: 1.13.3+ds1-2ubuntu0.24.04.3
 
             # No acceptance leg runs on arm64, so this is where its packages are installed beside Porelo's. Last, so
             # that a red install still leaves the packages to look at; the job is red then, and nothing is published.
             - name: The packages install, and the adapter names the arm64 download
               if: env.PUBLISH_ONLY != 'true'
-              env:
-                  REFERENCE: ${{ steps.image.outputs.reference }}
               run: |
                   set -euo pipefail
                   channel=snapshots
                   [ "$GITHUB_REF_TYPE" != tag ] || channel=releases
-                  sudo bash .github/scripts/install-package.sh "$channel" target/*.deb agy "$PWD/target/definition-deb.json"
-                  bash .github/actions/porelo-fetch/porelo-image.sh load "$REFERENCE" "$RUNNER_TEMP/porelo-images" --tag porelo-fedora
+                  for system in ubuntu fedora; do
+                      bash .github/actions/porelo-fetch/porelo-image.sh load "$(cat ".github/images/$system")" \
+                          "$RUNNER_TEMP/porelo-images" --tag "porelo-$system"
+                  done
                   engine=podman
                   command -v podman > /dev/null || engine=docker
+                  "$engine" run --rm --volume "$PWD:/work" --workdir /work porelo-ubuntu \
+                      bash .github/scripts/install-package.sh "$channel" target/*.deb agy target/definition-deb.json
                   "$engine" run --rm --volume "$PWD:/work" --workdir /work porelo-fedora \
                       bash .github/scripts/install-package.sh "$channel" target/*.rpm agy target/definition-rpm.json
                   digest=$(sed -n 's:.*<agent.cli.linux-arm64.sha256>\(.*\)</agent.cli.linux-arm64.sha256>.*:\1:p' pom.xml)

@@ -31,7 +31,8 @@ hosts:
     mechanism: none
     reason: GitHub's cache holds what a build resolved; no second source exists.
 
-  # The runner's packages: the mirrors porelo-packages asks in order, none of them on a cache hit.
+  # The runner's packages, none of them on a cache hit, and those of the images the arm64 job installs in: the mirrors
+  # porelo-packages asks in order.
   - host: azure.archive.ubuntu.com
     kind: package
     mechanism: porelo-packages
@@ -42,6 +43,12 @@ hosts:
     kind: package
     mechanism: porelo-packages
   - host: archive.ubuntu.com
+    kind: package
+    mechanism: porelo-packages
+  - host: dl.fedoraproject.org
+    kind: package
+    mechanism: porelo-packages
+  - host: ftp.halifax.rwth-aachen.de
     kind: package
     mechanism: porelo-packages
   - host: mirrors.edge.kernel.org
@@ -75,12 +82,13 @@ hosts:
     mechanism: none
     reason: Porelo itself pulls the task image's base and asks no second source; a day without the package job's moves no list.
 
-  # The image the arm64 job installs the .rpm in.
+  # The images the arm64 job installs the packages in.
   - host: docker.io
     kind: image
     mechanism: porelo-image
     pins:
       - file: .github/images/fedora
+      - file: .github/images/ubuntu
 
 check:
   - .github/scripts

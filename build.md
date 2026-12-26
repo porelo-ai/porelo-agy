@@ -10,6 +10,11 @@ arm64, each with the download and digest of its own architecture; on any other t
 installs the arm64 ones beside Porelo's in its `arm64` job, and publishes the two together or neither. The acceptance
 suites run on x86-64. The arm64 bill is published as `porelo-agent-agy-arm64.cdx.json`.
 
+**A release whose upload broke off is finished by *Re-run failed jobs* of its own run on GitHub**, which GitHub allows
+for 30 days and only while it keeps that run's artifacts. The job asks for each package whether the channel holds it, and uploads only those it
+lacks, with the bytes that run built. *Re-run all jobs* builds other bytes: a release that is published in part then
+refuses them, since a published package is never replaced. A release that is published whole is refused too.
+
 ## Building in a task
 
 The root `porelo.yml` drafts the build image: pinned Ubuntu and verified GraalVM and shfmt

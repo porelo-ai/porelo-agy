@@ -561,7 +561,8 @@ jobs:
     release:
         name: Publish the release
         runs-on: ubuntu-24.04
-        timeout-minutes: 45
+        # The steps' own limits and some 20 minutes around them.
+        timeout-minutes: 160
         needs: [build, arm64, acceptance]
         if: >-
             always() && needs.build.result == 'success' && needs.arm64.result == 'success'
@@ -587,8 +588,33 @@ jobs:
               id: channel
               run: bash .github/scripts/channel.sh >> "$GITHUB_OUTPUT"
 
+            - name: The pinned GraalVM
+              env:
+                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
+              uses: ./.github/actions/pinned-jdk
+
+            - name: Resolve the release tooling
+              env:
+                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
+              run: |
+                  ./mvnw -B -q -Pci-tools -s settings.xml dependency:build-classpath \
+                      -Dmdep.outputFile=target/cp.txt
+
+            # A release whose upload broke off is finished by "Re-run failed jobs", which takes the packages this run
+            # built. Before the token is in reach.
+            - name: What is left to upload
+              # Each of the four packages is asked for until its own 15 minutes are over.
+              timeout-minutes: 80
+              env:
+                  JF_URL: ${{ vars.JF_URL }}
+                  CHANNEL: ${{ steps.channel.outputs.channel }}
+              run: |
+                  RELEASE_CLASSPATH="$(cat target/cp.txt)" \
+                      bash .github/scripts/publish.sh left porelo-agent-agy "$CHANNEL" publish
+
             # The same two repositories Porelo itself publishes to.
             - name: Publish the packages
+              timeout-minutes: 30
               env:
                   JF_URL: ${{ vars.JF_URL }}
                   JF_ACCESS_TOKEN: ${{ secrets.JF_ACCESS_TOKEN }}
@@ -596,6 +622,8 @@ jobs:
               run: bash .github/scripts/publish.sh upload porelo-agent-agy "$CHANNEL" publish
 
             - name: The packages are indexed, not merely stored
+              # Each architecture's index is waited for up to 10 minutes and its reads on top.
+              timeout-minutes: 30
               env:
                   JF_URL: ${{ vars.JF_URL }}
                   CHANNEL: ${{ steps.channel.outputs.channel }}

@@ -154,10 +154,9 @@ jobs:
                   GITHUB_TOKEN: ${{ github.server_url == 'https://github.com' && github.token || '' }}
               run: |
                   java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin --pin agy \
-                      --definition target/classes/agent/agy.yaml \
                       || echo "STOP=the pinned version and digest disagree" >> "$GITHUB_ENV"
 
-            # Not -DskipTests: that also skips NativeCpuCheck and check-linkage, the checks that need the binary.
+            # Not -DskipTests: that also skips NativeProtocolCheck and check-linkage, the checks that need the binary.
             - name: Native binary and packages
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
@@ -359,9 +358,9 @@ jobs:
 
                   {
                     echo "\`$WAS\` -> \`$TARGET\`, applied by Porelo's release tool: the"
-                    echo "\`agent.cli.version\` property and the SHA-256 GitHub publishes for the"
-                    echo "release asset \`agy_cli_linux_x64.tar.gz\`. Everything else naming the"
-                    echo "version is filtered from the property and could not drift."
+                    echo "\`agent.cli.version\` property and the address and SHA-256 GitHub publishes for"
+                    echo "the release assets \`agy_cli_linux_x64.tar.gz\` and \`agy_cli_linux_arm64.tar.gz\`."
+                    echo "Everything else naming the version is filtered from these and could not drift."
                     echo
                     if [ -n "${STOP:-}" ]; then
                         echo "**This is not ready to publish: $STOP.**"
@@ -379,7 +378,8 @@ jobs:
                     else
                         echo "**Green.** Unit suite, the pin check against the digest GitHub publishes, both"
                         echo "packages, an unchanged third-party component set, and the acceptance suites"
-                        echo "on Ubuntu and Fedora against these packages rather than the published ones."
+                        echo "on Ubuntu and Fedora against these packages rather than the published ones. All on x86-64;"
+                        echo "this request's Build builds and installs the arm64 packages."
                     fi
                   } > "$RUNNER_TEMP/body.md"
                   # A weekly job reaches the same version twice whenever the first attempt stopped.

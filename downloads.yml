@@ -1,14 +1,16 @@
 # Every outside host the Build, its tests and the update workflow fetch from, and how each fetch is made.
 hosts:
-  # The Antigravity CLI, fetched into the task image by Porelo's image build and named by the agent definition, which
-  # holds its digest. shfmt and the pinned GraalVM come from here too; their pins and second copies are
-  # porelo-buildtools' own.
+  # The Antigravity CLI, fetched into the task image by Porelo's image build: the build of the machine's
+  # architecture, named by the agent definition, and the arm64 one, which the job that keeps the second copies does not
+  # build. shfmt and the pinned GraalVM come from here too; their pins and second copies are porelo-buildtools' own.
   - host: github.com
     kind: file
     mechanism: pinned_fetch
     pins:
       - definition: .
-        file: target/classes/agent/agy.yaml
+      - pom: pom.xml
+        url: "${agent.cli.linux-arm64.url}"
+        sha256: agent.cli.linux-arm64.sha256
 
   # The Maven wrapper's distribution, placed by the pinned-jdk action before the wrapper asks for it.
   - host: repo.maven.apache.org
@@ -33,6 +35,12 @@ hosts:
   - host: azure.archive.ubuntu.com
     kind: package
     mechanism: porelo-packages
+  - host: azure.ports.ubuntu.com
+    kind: package
+    mechanism: porelo-packages
+  - host: ports.ubuntu.com
+    kind: package
+    mechanism: porelo-packages
   - host: archive.ubuntu.com
     kind: package
     mechanism: porelo-packages
@@ -54,7 +62,7 @@ hosts:
     kind: api
     mechanism: pinned_retry
 
-  # Porelo's own packages, which an acceptance leg installs from there.
+  # Porelo's own packages, which an acceptance leg and the arm64 job install from there.
   - host: fuinorg.jfrog.io
     kind: package
     mechanism: none
@@ -66,6 +74,13 @@ hosts:
     kind: image
     mechanism: none
     reason: Porelo itself pulls the task image's base and asks no second source; a day without the package job's moves no list.
+
+  # The image the arm64 job installs the .rpm in.
+  - host: docker.io
+    kind: image
+    mechanism: porelo-image
+    pins:
+      - file: .github/images/fedora
 
 check:
   - .github/scripts

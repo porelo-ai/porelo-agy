@@ -5,6 +5,11 @@ packages are built by `./mvnw -U -B -s settings.xml -Pnative,dist verify` and re
 `porelo (>= 0.5.1~snapshot.718)`. Main dependencies are the latest published Porelo agent API and
 wire snapshot selected by the imported BOM, and `porelo-contracts-base` at the version `porelo.contracts.version` names; no Porelo implementation checkout is required.
 
+**The packages are for the machine that builds them**: `amd64` and `x86_64` on x86-64, `arm64` and `aarch64` on
+arm64, each with the download and digest of its own architecture; on any other the build fails. The Build makes both,
+installs the arm64 ones beside Porelo's in its `arm64` job, and publishes the two together or neither. The acceptance
+suites run on x86-64. The arm64 bill is published as `porelo-agent-agy-arm64.cdx.json`.
+
 ## Building in a task
 
 The root `porelo.yml` drafts the build image: pinned Ubuntu and verified GraalVM and shfmt

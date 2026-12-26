@@ -3,7 +3,7 @@
 # name ('25') resolved to that day. The pin is porelo-machines' own, resolved with -Pci-tools, and Porelo's
 # Machines workflow moves it once a release is three days old.
 #
-# Bootstrapped from the runner's own Java 25 (JAVA_HOME_25_X64), which only runs porelo-machines;
+# Bootstrapped from the runner's own Java 25 (JAVA_HOME_25_X64, on GitHub's arm64 runner too), which only runs porelo-machines;
 # nothing it compiles is published. Needs the repository checked out. The download is kept by its digest and tried
 # again by the one rule of porelo-fetch/pinned.sh, copied unchanged from porelo-buildtools (its doc/pinned-downloads.md).
 name: Pinned GraalVM
@@ -15,6 +15,18 @@ outputs:
 runs:
     using: composite
     steps:
+        # On arm64 every cache key starts with 'arm64-', since two jobs of one run would share the Maven key.
+        - name: The runner's processor
+          id: runner
+          shell: bash
+          run: |
+              set -eu
+              case "$(uname -m)" in
+                  x86_64) echo "cache=" >> "$GITHUB_OUTPUT" ;;
+                  aarch64) echo "cache=arm64-" >> "$GITHUB_OUTPUT" ;;
+                  *) echo "::error::nothing is pinned for the processor $(uname -m), only for x86_64 and aarch64"; exit 1 ;;
+              esac
+
         # Without it settings.xml falls back to Central's snapshots, and the forge's own are never built against.
         - name: The forge names its snapshot repository
           shell: bash
@@ -33,10 +45,10 @@ runs:
           id: maven-cache
           with:
               path: ~/.m2/repository
-              key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+              key: ${{ steps.runner.outputs.cache }}maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}-${{ github.run_attempt }}
               restore-keys: |
-                  maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}-
-                  maven-${{ runner.os }}-
+                  ${{ steps.runner.outputs.cache }}maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}-
+                  ${{ steps.runner.outputs.cache }}maven-${{ runner.os }}-
 
         # What changes status after this marker the job fetched itself, so maven-cache-save saves only a cache that grew.
         - shell: bash
@@ -46,7 +58,7 @@ runs:
         - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
           with:
               path: ~/.m2/wrapper
-              key: maven-wrapper-${{ runner.os }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+              key: ${{ steps.runner.outputs.cache }}maven-wrapper-${{ runner.os }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
 
         - name: The shared build tools, and the pinned GraalVM's digest
           id: graalvm-pin
@@ -76,7 +88,7 @@ runs:
           id: graalvm-cache
           with:
               path: ~/.cache/porelo-pinned/graalvm
-              key: pinned-graalvm-${{ steps.graalvm-pin.outputs.sha256 }}
+              key: ${{ steps.runner.outputs.cache }}pinned-graalvm-${{ steps.graalvm-pin.outputs.sha256 }}
 
         - name: Install the pinned GraalVM
           shell: bash
@@ -93,4 +105,4 @@ runs:
           uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
           with:
               path: ~/.cache/porelo-pinned/graalvm
-              key: pinned-graalvm-${{ steps.graalvm-pin.outputs.sha256 }}
+              key: ${{ steps.runner.outputs.cache }}pinned-graalvm-${{ steps.graalvm-pin.outputs.sha256 }}

@@ -49,8 +49,8 @@ ID and secret as well as the person's refresh token.
 
 The CLI holds several OAuth clients and chooses one by sign-in kind in its code: the client IDs differ
 in their number of leading digits, and nothing in the strings' order or neighborhood pairs an id with
-its secret. Reading the pairing from the machine code would tie the adapter to x86-64 and to one
-compiler's code shape, so the pair is picked live at login instead.
+its secret. Reading the pairing from the machine code would tie the adapter to one processor architecture and
+one compiler's code shape, so the pair is picked live at login instead.
 
 The login-only plaintext collection window is an accepted exposure: the wrapper creates owner-only
 `.client-ids` and `.client-secrets` files beside the CLI's login file so the host can collect and
@@ -60,19 +60,19 @@ tasks never receive either renewal secret.
 
 ## Installation
 
-Antigravity CLI publishes `agy_cli_linux_x64.tar.gz` on GitHub Releases with a publisher SHA-256
-digest matching its Google Cloud Storage manifest. The archive contains a single statically linked
-binary named `antigravity`. The definition verifies the archive digest and member list before
-installing `/usr/local/lib/agy/antigravity` and a mode `0755` POSIX shell wrapper at
-`/usr/local/bin/agy`, both root's, so the agent in a task cannot replace what the next start runs. With neither broker URL set and no `/run/porelo`, the wrapper uses
-`set -eu`, `umask 077`, removes any preexisting `.client-id`, `.client-secret`, `.client-ids` and
-`.client-secrets`, and writes every matching client ID and client secret with `set -C` (`noclobber`);
-when `grep` finds none of either, it stops the wrapper before the CLI runs. In a task it immediately executes the CLI
-without writing files.
-The image sets `AGY_CLI_DISABLE_AUTO_UPDATE=true` to disable the background self-updater, and
-refuses `antigravity-cli-auto-updater-974169037036.us-central1.run.app`, `play.googleapis.com`,
-`www.googleapis.com` and `antigravity-unleash.goog` at the network boundary. The signed-in CLI's
-user-info request to `www.googleapis.com` tolerates that refusal and proceeds through Cloud Code Assist.
+Antigravity CLI publishes `agy_cli_linux_x64.tar.gz` and `agy_cli_linux_arm64.tar.gz` on GitHub Releases, each with a
+publisher SHA-256 digest, the x86-64 one matching its Google Cloud Storage manifest. Each package names the build of
+its own architecture; the pom holds the address and digest of both. Each archive contains a single binary named
+`antigravity`, statically linked on x86-64. The definition verifies the archive digest and member list before
+installing `/usr/local/lib/agy/antigravity` and a mode `0755` POSIX shell wrapper at `/usr/local/bin/agy`, both
+root's, so the agent in a task cannot replace what the next start runs. With neither broker URL set and no
+`/run/porelo`, the wrapper uses `set -eu`, `umask 077`, removes any preexisting `.client-id`, `.client-secret`,
+`.client-ids` and `.client-secrets`, and writes every matching client ID and client secret with `set -C`
+(`noclobber`); when `grep` finds none of either, it stops the wrapper before the CLI runs. In a task it immediately
+executes the CLI without writing files. The image sets `AGY_CLI_DISABLE_AUTO_UPDATE=true` to disable the background
+self-updater, and refuses `antigravity-cli-auto-updater-974169037036.us-central1.run.app`, `play.googleapis.com`,
+`www.googleapis.com` and `antigravity-unleash.goog` at the network boundary. The signed-in CLI's user-info request to
+`www.googleapis.com` tolerates that refusal and proceeds through Cloud Code Assist.
 
 ## Commands
 
@@ -86,31 +86,32 @@ The CLI has no `--max-turns` flag, so a requested turn limit is refused rather t
 
 ## Artifact checks
 
-The shared pin command checks `agy` against the GitHub release asset digest. The fetched-CLI
-recorder selects the artifact by its named pin and records `agy` in the bill of materials. It is a
-Maven plugin dependency only, never a dependency of the adapter or its tests. The package checks
-read the actual generated bill and require the fetched component, its built version, checked digest,
-download URL and fetched-at-image-build provenance.
+The shared pin command checks the archive of the architecture built for against its GitHub release asset digest, by
+the pin `agy` on x86-64 and `agy-arm64` on arm64. The fetched-CLI recorder records the definition's one artifact as
+`agy` in the bill of materials. It is a Maven plugin dependency only, never a dependency of the adapter or its tests.
+The package checks read the actual generated bill and require the fetched component, its built version, checked
+digest, download URL and fetched-at-image-build provenance.
 
-The weekly job "Follow Antigravity CLI" in `update.yml` follows the release through the same named pin. It takes
-the newest release once it is three days old (`porelo.release.min-age`), pins its version and the digest GitHub
-publishes for `agy_cli_linux_x64.tar.gz`, and proposes it in a pull request only after the unit suite, the pin check,
-the packages, the bill comparison and both acceptance legs on the candidate packages. It stops, opens a request
+The weekly job "Follow Antigravity CLI" in `update.yml` follows the release through the same named pin. It takes the
+newest release once it is three days old (`porelo.release.min-age`), pins its version with the address and digest
+GitHub publishes for `agy_cli_linux_x64.tar.gz` and `agy_cli_linux_arm64.tar.gz`, or nothing when one is missing, and
+proposes it in a pull request only after the unit suite, the pin check, the packages, the bill comparison and both
+acceptance legs on the candidate packages, all on x86-64; the request's Build covers arm64. It stops, opens a request
 that says why and merges nothing when a gate fails, the key `GOOGLE_API` is empty, the major version moved or upstream
 points below the pin. A week with nothing to take still checks the pinned digest. No gate checks that a new release
 still holds the OAuth client IDs and secrets the login wrapper collects: the legs sign in with an API key, so a
 release that moves them passes.
 
 An update merges itself once it is green. The run opens its request with a one-hour token of the GitHub App
-`porelo-update`, so the request's Build runs, and sets it to merge; GitHub squashes it onto `main` when the
-check *Build and provider-independent checks* is green, and the push that makes publishes Antigravity CLI. A
-red request stays open, and one the run stopped is never set to merge: its text says why. A request left
-behind by another push waits; the next run on the same version opens a fresh one, while a newer version gets a
-request of its own and leaves the older one open.
+`porelo-update`, so the request's Build runs, and sets it to merge; GitHub squashes it onto `main` when the checks
+*Build and provider-independent checks* and *Build and provider-independent checks on arm64* are green, and the push
+that makes publishes Antigravity CLI. A red request stays open, and one the run stopped is never set to merge: its
+text says why. A request left behind by another push waits; the next run on the same version opens a fresh one, while a newer version
+gets a request of its own and leaves the older one open.
 
 **The pinned Ubuntu packages move the same way, once a day.** `packages.yml` resolves
-`packages/ubuntu-24.04.list` anew from the root packages in `packages/ubuntu-24.04.roots` and opens a request
-only for a list that installs in a fresh container. It and `package-list.sh` are copies of porelo-buildtools'
+`packages/ubuntu-24.04.list` and, on an arm64 runner, `packages/ubuntu-24.04-arm64.list` anew from the root
+packages in the `.roots` file beside each and opens a request only for a list that installs in a fresh container. It and `package-list.sh` are copies of porelo-buildtools'
 master, changed there first; `check-shared` refuses a copy that differs. Merging a package request starts no
 Build on `main` and publishes nothing.
 
@@ -120,10 +121,12 @@ Switched on in this order:
    `PORELO_UPDATE_APP_ID` and `PORELO_UPDATE_APP_PRIVATE_KEY` are available to it. Without them both jobs stop
    red.
 2. *Settings > General*: auto-merge and squash merging are allowed.
-3. A ruleset on `main` requires the status check *Build and provider-independent checks* and branches to be up
-   to date, with squash as the only merge method, no required review and a bypass for whoever pushes to `main`
-   directly, not for the app. Without that rule the package job stops red, and so does an update that would
-   merge itself; the request stays open. A request the Build ignores, of documents or of `.github/` alone,
+3. A ruleset on `main` requires the status checks *Build and provider-independent checks* and *Build and
+   provider-independent checks on arm64* and branches to be up to date, with squash as the only merge method, no
+   required review and a bypass for whoever pushes to `main` directly, not for the app. Without that rule the package job stops red, and so does an update that would
+   merge itself; the request stays open. Both ask only whether some check is required:
+   with the arm64 one missing from the rule, a request whose arm64 job is red merges, and `main` publishes
+   neither architecture. A request the Build ignores, of documents or of `.github/` alone,
    never gets that check and is merged by somebody with the bypass. A ruleset of the organization that asks
    for a review exempts the app.
 4. *Propose the pinned Ubuntu packages* is dispatched once, and its request is watched until it has merged
@@ -186,14 +189,15 @@ vault storage and renewal requests remain outside the adapter.
 
 Both packages require `porelo >= 0.5.1~snapshot.718`, the first that speaks Agent 8.1; it carries the `google-sign-in` provider and `cloud-code`
 dialect alongside API-key URL brokering and structured conversation-ID extraction. CI publishes `porelo-agent-agy`
-(`.deb`, `.rpm` and `.cdx.json`) to Artifactory using the shared curl helper (the agent adapters' copy of porelo's) with
+(`.deb`, `.rpm` and `.cdx.json`) for x86-64 and arm64, both or neither, to Artifactory using the shared
+curl helper (the agent adapters' copy of porelo's) with
 the token on standard input, so neither `set -x` nor a process listing shows it. Each attempt is bounded by
 `--connect-timeout` and `--max-time`; no answer, an answer cut off midway, a 5xx, a 408 or a 429 is tried again by the
 pinned rule's pauses, or after the `Retry-After` Artifactory names, and any other refusal ends the step at once. A 404
 is a refusal too, except where a read of an index takes it as "not there yet". A refusal prints Artifactory's status,
 the message of its error body and its `Retry-After` beside the step's own words, never the token. The workflow verifies
-that the Debian index lists the built package, and runs the acceptance suite on Ubuntu and Fedora with `GOOGLE_API` and
-`gemini-3.6-flash-low`.
+that the Debian index of each architecture lists the built package, and runs the acceptance suite on x86-64
+Ubuntu and Fedora with `GOOGLE_API` and `gemini-3.6-flash-low`.
 
 ## Snapshot repositories
 

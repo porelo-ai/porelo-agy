@@ -5,7 +5,7 @@ Package: [[name]]
 Version: [[agent.package.version]]
 Section: utils
 Priority: optional
-Architecture: amd64
+Architecture: [[porelo.arch.deb]]
 Maintainer: fuin.org <info@fuin.org>
 Homepage: https://github.com/porelo-ai/porelo
 # The native binary links against both; jdeb does not read it to find out. porelo-release's

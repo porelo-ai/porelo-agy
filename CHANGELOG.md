@@ -29,6 +29,7 @@
 
 ### Added
 
+- `porelo-agent-agy` is published for arm64 too, as a .deb and an .rpm beside the x86-64 ones, and a task there runs the arm64 build of Antigravity CLI at the pinned version and digest.
 - A task's Antigravity CLI knows the MCP servers the project grants it: the adapter writes each into its settings with the address of Porelo's gateway and the task's own token, never the server's key.
 - A task may allow Antigravity CLI subagents: hooks deny a start over the number running at the same time, each runs on the task's model, and the task's record names each one that started, but not its end.
 - The adapter tells Porelo when Google's quota for agy is exhausted and when it resets, from Google's own error details; a rate limit or any other error tells it nothing.

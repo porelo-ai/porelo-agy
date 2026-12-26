@@ -39,12 +39,33 @@
         <agent.snapshot.run>0</agent.snapshot.run>
 
         <agent.cli.version>1.6.0</agent.cli.version>
-        <agent.cli.sha256>fa87f972d284c69cc2dad2ed3f080c7a3ef2293ab49798ac6f338acd7db8b4c6</agent.cli.sha256>
+        <!-- Each architecture's build of that version. The profiles cli-amd64 and cli-aarch64 name the one the
+             definition is filled with. -->
+        <agent.cli.linux-x64.url>https://github.com/google-antigravity/antigravity-cli/releases/download/1.6.0/agy_cli_linux_x64.tar.gz</agent.cli.linux-x64.url>
+        <agent.cli.linux-x64.sha256>fa87f972d284c69cc2dad2ed3f080c7a3ef2293ab49798ac6f338acd7db8b4c6</agent.cli.linux-x64.sha256>
+        <agent.cli.linux-arm64.url>https://github.com/google-antigravity/antigravity-cli/releases/download/1.6.0/agy_cli_linux_arm64.tar.gz</agent.cli.linux-arm64.url>
+        <agent.cli.linux-arm64.sha256>b638ca47e4d6accf481455061cd8108daea8b89ac92f76594aa06ded6a3b4ae8</agent.cli.linux-arm64.sha256>
+
+        <porelo.release.definition>src/main/resources/agent/agy.yaml</porelo.release.definition>
+        <!-- One version, two builds: 'update' reads both digests and addresses before it writes any, so a release
+             that lacks one moves none. -->
         <porelo.release.pin.agy.label>Antigravity CLI</porelo.release.pin.agy.label>
         <porelo.release.pin.agy.property>agent.cli.version</porelo.release.pin.agy.property>
         <porelo.release.pin.agy.upstream>github-latest https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest</porelo.release.pin.agy.upstream>
         <porelo.release.pin.agy.digest>github-asset https://api.github.com/repos/google-antigravity/antigravity-cli/releases/tags/{version} ^agy_cli_linux_x64[.]tar[.]gz$</porelo.release.pin.agy.digest>
-        <porelo.release.pin.agy.sha256>agent.cli.sha256</porelo.release.pin.agy.sha256>
+        <porelo.release.pin.agy.sha256>agent.cli.linux-x64.sha256</porelo.release.pin.agy.sha256>
+        <porelo.release.pin.agy.url>agent.cli.linux-x64.url</porelo.release.pin.agy.url>
+        <porelo.release.pin.agy.also>linux-arm64</porelo.release.pin.agy.also>
+        <porelo.release.pin.agy.also.linux-arm64.digest>github-asset https://api.github.com/repos/google-antigravity/antigravity-cli/releases/tags/{version} ^agy_cli_linux_arm64[.]tar[.]gz$</porelo.release.pin.agy.also.linux-arm64.digest>
+        <porelo.release.pin.agy.also.linux-arm64.sha256>agent.cli.linux-arm64.sha256</porelo.release.pin.agy.also.linux-arm64.sha256>
+        <porelo.release.pin.agy.also.linux-arm64.url>agent.cli.linux-arm64.url</porelo.release.pin.agy.also.linux-arm64.url>
+        <!-- The arm64 build by a name of its own, for check-pin on the machine that builds it. Never moved by this
+             name: the pin above moves both. -->
+        <porelo.release.pin.agy-arm64.label>Antigravity CLI for arm64</porelo.release.pin.agy-arm64.label>
+        <porelo.release.pin.agy-arm64.property>agent.cli.version</porelo.release.pin.agy-arm64.property>
+        <porelo.release.pin.agy-arm64.upstream>github-latest https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest</porelo.release.pin.agy-arm64.upstream>
+        <porelo.release.pin.agy-arm64.digest>github-asset https://api.github.com/repos/google-antigravity/antigravity-cli/releases/tags/{version} ^agy_cli_linux_arm64[.]tar[.]gz$</porelo.release.pin.agy-arm64.digest>
+        <porelo.release.pin.agy-arm64.sha256>agent.cli.linux-arm64.sha256</porelo.release.pin.agy-arm64.sha256>
         <!-- The rule: a release is taken once it is three days old. -->
         <porelo.release.min-age>3d</porelo.release.min-age>
 
@@ -231,6 +252,36 @@
 
     <profiles>
 
+        <!-- Which build of the CLI the definition names: the one for the machine that builds. porelo-parent's
+             profiles of the same activation set the packages' architecture and the processor baseline. On
+             another architecture nothing is set, and PinAgreementTest fails the build. -->
+
+        <profile>
+            <id>cli-amd64</id>
+            <activation>
+                <os>
+                    <arch>amd64</arch>
+                </os>
+            </activation>
+            <properties>
+                <agent.cli.url>${agent.cli.linux-x64.url}</agent.cli.url>
+                <agent.cli.sha256>${agent.cli.linux-x64.sha256}</agent.cli.sha256>
+            </properties>
+        </profile>
+
+        <profile>
+            <id>cli-aarch64</id>
+            <activation>
+                <os>
+                    <arch>aarch64</arch>
+                </os>
+            </activation>
+            <properties>
+                <agent.cli.url>${agent.cli.linux-arm64.url}</agent.cli.url>
+                <agent.cli.sha256>${agent.cli.linux-arm64.sha256}</agent.cli.sha256>
+            </properties>
+        </profile>
+
         <profile>
             <id>native</id>
             <build>
@@ -250,8 +301,11 @@
                                     <imageName>porelo-agent-agy</imageName>
                                     <mainClass>org.fuin.porelo.agent.impl.agy.AgyAgent</mainClass>
 
+                                    <!-- The baseline of the architecture built on: native-image's default is
+                                         higher, and an older CPU or VM would install the package and not start it.
+                                         check-linkage holds the binary to exactly the baseline. -->
                                     <buildArgs>
-                                        <buildArg>-march=x86-64</buildArg>
+                                        <buildArg>-march=${porelo.native.march}</buildArg>
                                     </buildArgs>
                                 </configuration>
                             </execution>
@@ -315,14 +369,13 @@
                         <artifactId>maven-failsafe-plugin</artifactId>
                         <executions>
                             <execution>
-                                <id>native-cpu</id>
+                                <id>native-protocol</id>
                                 <goals>
                                     <goal>integration-test</goal>
                                     <goal>verify</goal>
                                 </goals>
                                 <configuration>
                                     <includes>
-                                        <include>**/NativeCpuCheck.java</include>
                                         <include>**/NativeProtocolCheck.java</include>
                                     </includes>
                                     <systemPropertyVariables>
@@ -346,7 +399,7 @@
                                 </goals>
                                 <configuration>
                                     <name>${project.artifactId}</name>
-                                    <deb>${project.build.directory}/${project.artifactId}_${agent.package.version}_amd64.deb</deb>
+                                    <deb>${project.build.directory}/${project.artifactId}_${agent.package.version}_${porelo.arch.deb}.deb</deb>
                                     <controlDir>${project.basedir}/src/deb/control</controlDir>
                                     <dataSet>
                                         <data>
@@ -421,7 +474,7 @@
                             <description>${project.description} ${agent.cli.version}. Installs as /usr/libexec/porelo/adapters/agy/adapter, which Porelo discovers by its describe.</description>
 
                             <forceRelease>true</forceRelease>
-                            <architecture>x86_64</architecture>
+                            <architecture>${porelo.arch.rpm}</architecture>
                             <group>Applications/System</group>
                             <license>GPL-3.0-or-later AND LGPL-3.0-or-later AND Apache-2.0</license>
                             <packager>fuin.org</packager>
@@ -514,10 +567,6 @@
                                         <argument>${project.build.directory}/${project.artifactId}.cdx.json</argument>
                                         <argument>${project.build.outputDirectory}/agent/agy.yaml</argument>
                                         <argument>agy</argument>
-                                        <argument>--pin</argument>
-                                        <argument>agy</argument>
-                                        <argument>--pom</argument>
-                                        <argument>${project.basedir}/pom.xml</argument>
                                     </arguments>
                                 </configuration>
                             </execution>
@@ -549,7 +598,8 @@
                                 </configuration>
                             </execution>
                             <!-- The binary against what both packages declare: every library it needs, and no
-                                 symbol version above its floor, nor a floor above the oldest system supported.
+                                 symbol version above its floor, nor a floor above the oldest system supported;
+                                 and the CPU features it requires against the architecture's baseline.
                                  At integration-test, so it runs before anything is packed. -->
                             <execution>
                                 <id>check-linkage</id>
@@ -572,6 +622,8 @@
                                         <argument>libz.so.1=ZLIB:${package.zlib.floor}</argument>
                                         <argument>--ceiling</argument>
                                         <argument>GLIBC=${package.glibc.ceiling}</argument>
+                                        <argument>--march</argument>
+                                        <argument>${porelo.native.march}</argument>
                                         <argument>${project.build.directory}/${project.artifactId}</argument>
                                     </arguments>
                                 </configuration>
@@ -613,7 +665,7 @@
 
                     <!-- After both packages, and declared after them because all bind to verify: the
                          package checks below, which read the built .deb and .rpm. Surefire rather than
-                         failsafe, whose executions sit with native-cpu above, before the packages exist. -->
+                         failsafe, whose execution native-protocol sits above, before the packages exist. -->
 
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>

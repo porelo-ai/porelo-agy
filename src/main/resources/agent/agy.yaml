@@ -94,7 +94,8 @@ install:
     # there too, so what the agent in a task writes never picks what the next start runs, and a self-update
     # fails to write over it.
     artifacts:
-        - url: https://github.com/google-antigravity/antigravity-cli/releases/download/${agent.cli.version}/agy_cli_linux_x64.tar.gz
+        # The build of the architecture this package is for; the pom holds the address and digest of each.
+        - url: ${agent.cli.url}
           sha256: "${agent.cli.sha256}"
           license: "SEE LICENSE IN README.md"
           target: /var/cache/porelo/agy/agy.tar.gz

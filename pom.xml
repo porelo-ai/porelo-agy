@@ -74,7 +74,7 @@
         <!-- The rule: a release is taken once it is three days old. -->
         <porelo.release.min-age>3d</porelo.release.min-age>
 
-        <porelo.version>0.5.1-SNAPSHOT</porelo.version>
+        <porelo.version>0.5.2-SNAPSHOT</porelo.version>
 
         <!-- Porelo's JSON reader and the type of a contract, published by porelo-contracts and
              versioned with it. -->
@@ -85,7 +85,7 @@
         <porelo.agent.wire.version>0.5.1-SNAPSHOT</porelo.agent.wire.version>
         <porelo.minimum.version>0.5.1~snapshot.718</porelo.minimum.version>
 
-        <porelo.kit.version>0.5.1-SNAPSHOT</porelo.kit.version>
+        <porelo.kit.version>0.5.2-SNAPSHOT</porelo.kit.version>
 
         <agent.install.dir>/usr/libexec/porelo/adapters/agy</agent.install.dir>
         <sbom.install.dir>/usr/share/porelo/sbom</sbom.install.dir>

@@ -55,9 +55,11 @@ public final class AgyContainerSetup implements ContainerSetup {
      * The answer of the hook that keeps a subagent from starting. No CLI setting turns them off or
      * counts them, measured on 1.4.5; a {@code PreToolUse} hook answering deny holds.
      */
-    private static final String DENY_COMMAND =
-            "cat >/dev/null; printf '%s' "
-                    + "'{\"decision\":\"deny\",\"reason\":\"this task allows no subagents\"}'";
+    private static final String DENY_COMMAND = deny("this task allows no subagents");
+
+    /** Names the way that is open: an agent told that the task allows none starts none. */
+    private static final String DENY_UNCOUNTED_COMMAND =
+            deny("this tool is not allowed in this task; invoke_subagent starts a subagent");
 
     /**
      * All five tools are named, though headless only {@code invoke_subagent} starts one, so a
@@ -93,6 +95,12 @@ public final class AgyContainerSetup implements ContainerSetup {
         noSubagents = json(noSubagents(hookTimeoutSeconds));
     }
 
+    private static String deny(String reason) {
+        return "cat >/dev/null; printf '%s' '{\"decision\":\"deny\",\"reason\":\""
+                + reason
+                + "\"}'";
+    }
+
     // Inline, since a ContainerFile carries no executable bit.
     private static Map<String, Object> noSubagents(long timeoutSeconds) {
         return Map.of(
@@ -107,7 +115,7 @@ public final class AgyContainerSetup implements ContainerSetup {
         events.put(
                 "PreToolUse",
                 List.of(
-                        on(UNCOUNTED_TOOLS, handler(DENY_COMMAND, timeoutSeconds)),
+                        on(UNCOUNTED_TOOLS, handler(DENY_UNCOUNTED_COMMAND, timeoutSeconds)),
                         on("invoke_subagent", count("start", limit, timeoutSeconds)),
                         on("manage_subagents", count("manage", limit, timeoutSeconds)),
                         on("send_message", count("message", limit, timeoutSeconds))));

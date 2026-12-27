@@ -3,6 +3,7 @@ package org.fuin.porelo.agent.impl.agy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.fuin.porelo.agent.api.AgentException;
@@ -12,6 +13,7 @@ import org.fuin.porelo.agent.api.SetupContext;
 import org.fuin.porelo.contracts.base.Json;
 import org.fuin.porelo.wire.LimitFactors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Guards container setup files against credential leaks, interactive onboarding blocks, and
@@ -125,6 +127,45 @@ class AgyContainerSetupTest {
             assertThat(String.valueOf(events.get("Stop")))
                     .contains("exec sh " + AgyContainerSetup.COUNT_SCRIPT + " stopped 3");
         }
+    }
+
+    // Harm: the agent of a task that allows some believes it may start none, or an answer the CLI
+    // cannot read lets the tool through.
+    @Test
+    void deniesAnUncountedToolByNamingTheOneThatStartsASubagent(@TempDir final Path dir)
+            throws Exception {
+        final List<ContainerFile> given =
+                new AgyContainerSetup().files(new SetupContext("", "", "", "", "", 2));
+        final Map<?, ?> events =
+                (Map<?, ?>)
+                        ((Map<?, ?>) Json.parse(content(given, AgyContainerSetup.HOOKS)))
+                                .get("counted-subagents");
+        final Map<?, ?> entry =
+                ((List<?>) events.get("PreToolUse"))
+                        .stream()
+                                .map(value -> (Map<?, ?>) value)
+                                .filter(
+                                        value ->
+                                                String.valueOf(value.get("matcher"))
+                                                        .contains("define_subagent"))
+                                .findFirst()
+                                .orElseThrow();
+        final Map<?, ?> hook = (Map<?, ?>) ((List<?>) entry.get("hooks")).getFirst();
+
+        final ScriptRuns.Run run =
+                ScriptRuns.run(
+                        "echo '{}' | { " + hook.get("command") + "; }",
+                        dir,
+                        Map.of(),
+                        ScriptRuns.LIMIT);
+
+        assertThat(run.exit()).as("the hook's exit code").isZero();
+        final Map<?, ?> answer = (Map<?, ?>) Json.parse(run.output());
+        assertThat(answer.get("decision")).as("the hook's decision").isEqualTo("deny");
+        assertThat((String) answer.get("reason"))
+                .as("the reason the agent reads")
+                .doesNotContain("allows no subagents")
+                .contains("this tool is not allowed", "invoke_subagent");
     }
 
     private static String content(final List<ContainerFile> files, final String path) {

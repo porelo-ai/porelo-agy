@@ -69,6 +69,7 @@
 
 ### Fixed
 
+- In a task that allows subagents, a tool that stays denied, such as `define_subagent`, is refused with a reason that says so and names `invoke_subagent`; before, the agent read that the task allows no subagents, and could give up on starting any.
 - A Google sign-in made with Antigravity CLI 1.6.0 is kept: `porelo vault login agy` and `porelo vault import agy` read the file that CLI writes it to; before, a login that had gone through ended with nothing stored.
 - A task signed in with Google gets the sign-in in the form Antigravity CLI 1.6.0 writes itself, still with the phantom token alone, so the CLI tells Google which kind of account signed in.
 - A Google sign-in made with an Antigravity CLI before 1.6.0 is refused, with a line that says to sign in again, and no longer offered for import, since a task would present it to Google as the newer kind.

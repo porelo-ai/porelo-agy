@@ -50,27 +50,89 @@ Feature: An unattended task continues its recorded conversation
         Given a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
         And the vault holds the value of "GEMINI_API_KEY" as "google" of kind "api-key"
         And a project called "pair" of class "guarded" with a file in it
-        # Counted from outside while they run: each runs a sleep of a length nothing else in the container has.
+        # Counted from outside while they run: each sub-agent has a sleep of its own length, which nothing else in the
+        # container has. The command prints what nobody can guess, and the prompt does not say so, since a model that
+        # knows the answer gives it without running anything. One that still skips a command does not fail this: three
+        # that ran one, and a start refused beside two running, show the limit. The record holds no end and no command
+        # of a sub-agent, so the log's starts say which id was given which sleep. The sleeps alone would miss a third
+        # sub-agent that is slow to start its own, so each also counts from its recorded start to its sleep's end. What
+        # one still does after its sleep is not seen: nothing names its end.
         When a script runs:
             """
             set -u
             since=$(date -u +%Y-%m-%dT%H:%M:%SZ); seen=$(mktemp)
-            (while :; do podman top porelo-pair_duo args 2>/dev/null | grep -cE '^sleep 9 *$' >> "$seen"; sleep 1; done) >/dev/null 2>&1 &
+            (while :; do date +'at %s.%N'; podman top porelo-pair_duo pid args 2>/dev/null | grep -E '^[0-9]+ +sleep 9\.[1-4] *$'; sleep 1; done) >"$seen" 2>/dev/null &
             watch=$!; trap 'kill "$watch"; rm -f "$seen"' EXIT
-            timeout 400 porelo task start duo --project pair --repository pair --subagents 2 --agent agy --provider google --model ${PORELO_E2E_MODEL} --prompt 'Start four subagents named one, two, three and four, all in one message. Each runs the shell command "sleep 9; echo marker" in the foreground and answers with its output. If a start is denied, wait until one has ended and start that one again. Answer DONE when all four have answered.'
+            timeout 400 porelo task start duo --project pair --repository pair --subagents 2 --agent agy --provider google --model ${PORELO_E2E_MODEL} --prompt 'Start four subagents named one, two, three and four, all in one message. Each runs one shell command in the foreground and answers with its output: one "sleep 9.1; cat /proc/sys/kernel/random/uuid", two "sleep 9.2; cat /proc/sys/kernel/random/uuid", three "sleep 9.3; cat /proc/sys/kernel/random/uuid" and four "sleep 9.4; cat /proc/sys/kernel/random/uuid". If a start is denied, wait until one has ended and start that one again. Answer DONE when all four have answered.'
             echo "start exit $?"
-            most=$(sort -n "$seen" | tail -n 1); echo "the most sleeps at the same time: ${most:-none}"
-            porelo task status duo --json > "$seen.status"; porelo task records --project pair --since "$since" --json > "$seen.records"
-            python3 - "$seen.status" "$seen.records" <<'P'
-            import json, sys
-            found = json.load(open(sys.argv[2]))
+            porelo task logs duo task.log > "$seen.log"; porelo task records --project pair --since "$since" --json > "$seen.records"
+            python3 - "$seen.records" "$seen.log" "$seen" <<'P'
+            import json, re, sys
+            from datetime import datetime
+            found = json.load(open(sys.argv[1]))
             calls = [c for r in (found["records"] if isinstance(found, dict) else found) for c in r["toolCalls"]]
-            subs = [c for c in calls if c["kind"] == "sub-agent"]
-            print("sub-agents in the record:", sorted(str(c["subAgent"]) for c in subs))
-            sys.exit(0 if len(subs) == 4 and all(c["subAgent"] for c in subs) else 1)
+            subs = {c["id"]: c for c in calls if c["kind"] == "sub-agent"}
+            seconds = lambda at: datetime.fromisoformat(at[:19] + "+00:00").timestamp() + float("0" + at[19:].rstrip("Z"))
+            lengths = lambda text: set(re.findall(r"sleep (9\.[1-4])\b", text or ""))
+            # The log's starts, by the id the record has too: the name as Porelo keeps one, and the sleeps its prompt names.
+            names, given, begun, refused = {}, {}, set(), 0
+            for line in open(sys.argv[2]):
+                try:
+                    step = json.loads(line)["step_update"]
+                except (ValueError, KeyError, TypeError):
+                    continue
+                if step.get("step_type") != "subagent":
+                    continue
+                if step.get("state") == "DONE":
+                    for s in step["subagent_info"]["subagents"]:
+                        names[s["conversation_id"]] = re.sub("[^ -~]", "?", s.get("role") or "")[:128]
+                        given[s["conversation_id"]] = lengths(s.get("initial_prompt"))
+                # Beside two begun, not two done: a refusal may be told before the starts it was refused beside.
+                begun.add(step.get("step_index"))
+                if step.get("state") == "ERROR":
+                    begun.discard(step.get("step_index"))
+                    refused += len(begun) >= 2
+            # A shell call in the record is the agent's own: a sleep it ran itself is no sub-agent's.
+            own = {n for c in calls if c["kind"] == "shell" for n in re.findall(r"(?:^|[;&|(])\s*sleep (9\.[1-4])\b", c["command"] or "")}
+            samples, runs = [], {}
+            for row in map(str.split, open(sys.argv[3])):
+                if row[0] == "at":
+                    at = float(row[1])
+                    samples.append(0)
+                elif row[2] not in own:
+                    samples[-1] += 1
+                    # Only a length's first run: one woken again later was not running in between.
+                    run = runs.setdefault(row[2], [row[0], at, at])
+                    if run[0] == row[0]:
+                        run[2] = at
+            most = max(samples, default=0)
+            # Only a prompt that names one sleep says whose it is.
+            sleepers = [i for i in subs if len(given.get(i, ())) == 1 and given[i] <= set(runs)]
+            lives, late = [], []
+            for length, (_, first, last) in runs.items():
+                # A start arrives through the log, so it may be written a moment after what it started.
+                starts = [s for s in (seconds(subs[i]["start"]) for i in sleepers if length in given[i]) if s <= first + 2]
+                late += [] if starts else [length]
+                lives.append((min(max(starts, default=first), first), last))
+            alive = max((sum(a <= start <= b for a, b in lives) for start, _ in lives), default=0)
+            print("the most sleeps at the same time:", most, "sleeps seen:", sorted(runs), "of sub-agents in the record:", len(sleepers))
+            print("the most sub-agents alive at the same time, from the recorded starts:", alive)
+            print("sub-agents in the record:", sorted(str(s["subAgent"]) for s in subs.values()), "started in the log:", len(given), "refused beside two or more:", refused)
+            wrong = []
+            if len(runs) < 3 or len(sleepers) < 3 or not refused:
+                wrong.append("fewer than three sub-agents ran their sleep, or none was refused: no proof of the limit")
+            # The sleeps of two that run together need not overlap, so fewer than two of them say nothing.
+            if most > 2 or alive != 2:
+                wrong.append("the limit is 2 at the same time")
+            if late:
+                wrong.append("the record holds no sub-agent that started before each sleep seen")
+            if {i: s["subAgent"] for i, s in subs.items()} != names or not all(names.values()):
+                wrong.append("the record does not hold each sub-agent that started, with its name")
+            print("wrong:", wrong)
+            sys.exit(1 if wrong else 0)
             P
-            checked=$?; rm -f "$seen.status" "$seen.records"
-            [ "$checked" -eq 0 ] && [ "${most:-0}" -eq 2 ]
+            checked=$?; rm -f "$seen.records" "$seen.log"
+            [ "$checked" -eq 0 ]
             """
         Then it exits zero
         When a script runs "porelo project remove pair --force"

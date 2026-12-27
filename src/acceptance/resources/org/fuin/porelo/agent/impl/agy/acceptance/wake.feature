@@ -39,7 +39,7 @@ Feature: A mailbox message wakes the composer without interrupting work
         And a terminal on the machine
         When I run "porelo task start busy --project busy --repository busy --agent agy --provider google --model ${PORELO_E2E_MODEL} --clearance deny"
         Then the "agy" agent in task "busy" of "busy" reaches work without being asked anything
-        When I type "Run the shell command 'sleep 10' with your shell tool, then reply with the single word DONE."
+        When I type "Run the shell command 'sleep 10' with your shell tool."
         And I press Enter
         Then within 60 seconds this script exits zero:
             """

@@ -80,9 +80,12 @@ jobs:
               if: env.PUBLISH_ONLY != 'true'
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
-              # Compiles the acceptance sources and loads Failsafe, running no test: only what a leg adds to this job.
+              # Compiles the acceptance sources, writes the bill and loads Failsafe, running no test: only what a leg adds to
+              # this job. The bill of the acceptance classpath reads libraries nothing else does; the packages' own is written
+              # anew after it.
               run: >-
-                  ./mvnw -B -q -Pacceptance -s settings.xml test-compile failsafe:integration-test
+                  ./mvnw -B -q -Pacceptance -s settings.xml test-compile
+                  cyclonedx:makeBom@cyclonedx failsafe:integration-test
                   -Dit.test=NoSuchAcceptanceIT -Dfailsafe.failIfNoSpecifiedTests=false
             - name: Shared rules, citations, documentation and workflow pins
               if: env.PUBLISH_ONLY != 'true'

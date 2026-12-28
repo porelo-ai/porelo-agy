@@ -15,7 +15,7 @@
 
     <groupId>org.fuin.porelo</groupId>
     <artifactId>porelo-agent-agy</artifactId>
-    <version>0.1.6-SNAPSHOT</version>
+    <version>0.1.7-SNAPSHOT</version>
     <name>Porelo Agent Antigravity CLI</name>
     <description>Porelo agent for Antigravity CLI</description>
 
@@ -38,13 +38,13 @@
 
         <agent.snapshot.run>0</agent.snapshot.run>
 
-        <agent.cli.version>1.6.0</agent.cli.version>
+        <agent.cli.version>1.6.4</agent.cli.version>
         <!-- Each architecture's build of that version. The profiles cli-amd64 and cli-aarch64 name the one the
              definition is filled with. -->
-        <agent.cli.linux-x64.url>https://github.com/google-antigravity/antigravity-cli/releases/download/1.6.0/agy_cli_linux_x64.tar.gz</agent.cli.linux-x64.url>
-        <agent.cli.linux-x64.sha256>fa87f972d284c69cc2dad2ed3f080c7a3ef2293ab49798ac6f338acd7db8b4c6</agent.cli.linux-x64.sha256>
-        <agent.cli.linux-arm64.url>https://github.com/google-antigravity/antigravity-cli/releases/download/1.6.0/agy_cli_linux_arm64.tar.gz</agent.cli.linux-arm64.url>
-        <agent.cli.linux-arm64.sha256>b638ca47e4d6accf481455061cd8108daea8b89ac92f76594aa06ded6a3b4ae8</agent.cli.linux-arm64.sha256>
+        <agent.cli.linux-x64.url>https://github.com/google-antigravity/antigravity-cli/releases/download/1.6.4/agy_cli_linux_x64.tar.gz</agent.cli.linux-x64.url>
+        <agent.cli.linux-x64.sha256>67034c90fbd89a50bf474a1031c2aef8a4af9233ee9bab085a103636cd417ff0</agent.cli.linux-x64.sha256>
+        <agent.cli.linux-arm64.url>https://github.com/google-antigravity/antigravity-cli/releases/download/1.6.4/agy_cli_linux_arm64.tar.gz</agent.cli.linux-arm64.url>
+        <agent.cli.linux-arm64.sha256>eeade1b2b4f13bb950c1eceea202ba3ed3476ddc09a356ee442c711293361564</agent.cli.linux-arm64.sha256>
 
         <porelo.release.definition>src/main/resources/agent/agy.yaml</porelo.release.definition>
         <!-- One version, two builds: 'update' reads both digests and addresses before it writes any, so a release

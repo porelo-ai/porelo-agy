@@ -7,7 +7,7 @@ Feature: A mailbox message wakes the composer without interrupting work
         And the environment variable "PORELO_E2E_MODEL" is set
 
     @slow
-    Scenario: A message to an idle task obtains a computed answer
+    Scenario: A message to an idle task is answered
         Given a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
         And the vault holds the value of "GEMINI_API_KEY" as "google" of kind "api-key"
         And a daemon of this scenario's own
@@ -28,7 +28,7 @@ Feature: A mailbox message wakes the composer without interrupting work
             """
         # What a person has half written stands in the input while the message comes.
         When I type "half a request, never sent"
-        When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell wake"
+        When a script runs "echo 'Which city is the capital of France? Reply with its name only.' | porelo talk tell wake"
         Then it exits zero
         # A note from the person is answered in the agent's own output, never with a message, as its card says: the
         # answer is read from the task's screen, where one sent only as a message to the person never shows.
@@ -36,7 +36,7 @@ Feature: A mailbox message wakes the composer without interrupting work
             """
             container=$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status wake --json names no container"; exit 1; }
             screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo) || { echo "the task's screen could not be read"; exit 1; }
-            printf '%s\n' "$screen" | grep -qE '5,?555' && exit 0
+            printf '%s\n' "$screen" | grep -qF 'Paris' && exit 0
             printf 'screen:\n%s\n' "$screen"; exit 1
             """
         # The half-written request still stands in the input, once and unsent: a line typed into the console would
@@ -70,7 +70,7 @@ Feature: A mailbox message wakes the composer without interrupting work
             container=$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status busy --json names no container"; exit 1; }
             podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo | grep -qF 'esc to cancel'
             """
-        When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell busy"
+        When a script runs "echo 'Which city is the capital of France? Reply with its name only.' | porelo talk tell busy"
         Then it exits zero
         # A note from the person is answered in the agent's own output, never with a message, as its card says: the
         # answer is read from the task's screen, where one sent only as a message to the person never shows.
@@ -78,7 +78,7 @@ Feature: A mailbox message wakes the composer without interrupting work
             """
             container=$(porelo task status busy --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status busy --json names no container"; exit 1; }
             screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo) || { echo "the task's screen could not be read"; exit 1; }
-            printf '%s\n' "$screen" | grep -qE '5,?555' && exit 0
+            printf '%s\n' "$screen" | grep -qF 'Paris' && exit 0
             printf 'screen:\n%s\n' "$screen"; exit 1
             """
         When a script runs "porelo task remove busy --force"

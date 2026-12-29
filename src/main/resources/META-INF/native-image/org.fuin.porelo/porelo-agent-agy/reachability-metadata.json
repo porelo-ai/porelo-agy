@@ -1,5 +1,6 @@
 {
   "resources": [
-    { "glob": "agent/agy/porelo-subagents.sh" }
+    { "glob": "agent/agy/porelo-subagents.sh" },
+    { "glob": "agent/agy/porelo-wake.py" }
   ]
 }

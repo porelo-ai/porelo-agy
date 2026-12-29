@@ -8,11 +8,11 @@
 
 ### Changed
 
-- The adapter answers Porelo over HTTP in the contract Agent 8.1 from porelo-contracts, no longer over varlink, and both packages require a Porelo that speaks it, `porelo-agent-protocol` 8.
+- The adapter answers Porelo over HTTP in the contract Agent 8.2 from porelo-contracts, no longer over varlink, and both packages require a Porelo that speaks it, `porelo-agent-protocol` 8.
 - The adapter builds against `porelo-wire-adapter` beside `porelo-wire`, since Porelo moved the adapter protocol into an artifact of its own; the package's copyright names both, under Apache-2.0.
-- Both packages depend on Porelo 0.5.1~snapshot.718 or later, the first that speaks Agent 8.1 and so hands a task's MCP servers to the adapter, so the package manager refuses an older Porelo.
+- Both packages depend on Porelo 0.5.2~snapshot.779 or later, the first that speaks Agent 8.2 and so wakes the agent by its command, so the package manager refuses an older Porelo.
 - The adapter installs as `/usr/libexec/porelo/adapters/agy/adapter`, which Porelo discovers by its describe.
-- The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 8.1, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
+- The agent describes itself as every Porelo adapter does: one service `agent` on the contract Agent 8.2, the functions it serves and the credential kinds it takes, `oauth` and `api-key`; Porelo calls no function the describe does not name.
 - Both packages depend, beside `porelo`, on a Porelo that speaks the major 8 of the agent contract, `porelo-agent-protocol` 8, since Porelo refuses an agent describing another major, so the package manager refuses that pairing before the first task.
 - The hook that keeps a task's subagents from starting is given its 10 seconds times the `machines` factor of the limits Porelo passes with `--limits`, rounded up to whole seconds, so a slow machine does not cut it off.
 - Collecting an agy sign-in scans the installed Antigravity CLI for its OAuth clients whatever its size, one buffer at a time, so a CLI that grows past 512 MiB no longer makes every sign-in fail.
@@ -69,6 +69,7 @@
 
 ### Fixed
 
+- A message that wakes Antigravity CLI no longer joins and sends what a person has half written in its input: a small program the CLI starts in the task once per window hands the line over instead of having it typed. After a start and after `/clear` a message now waits for the person's next prompt.
 - In a task that allows subagents, a tool that stays denied, such as `define_subagent`, is refused with a reason that says so and names `invoke_subagent`; before, the agent read that the task allows no subagents, and could give up on starting any.
 - A Google sign-in made with Antigravity CLI 1.6.0 is kept: `porelo vault login agy` and `porelo vault import agy` read the file that CLI writes it to; before, a login that had gone through ended with nothing stored.
 - A task signed in with Google gets the sign-in in the form Antigravity CLI 1.6.0 writes itself, still with the phantom token alone, so the CLI tells Google which kind of account signed in.

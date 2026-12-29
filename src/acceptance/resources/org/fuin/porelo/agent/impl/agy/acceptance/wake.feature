@@ -15,6 +15,19 @@ Feature: A mailbox message wakes the composer without interrupting work
         And a terminal on the machine
         When I run "porelo task start wake --project wake --repository wake --agent agy --provider google --model ${PORELO_E2E_MODEL} --clearance deny"
         Then the "agy" agent in task "wake" of "wake" reaches work without being asked anything
+        # The CLI takes a line from outside only once its window had a prompt.
+        When I type "Reply with the single word PONG."
+        And I press Enter
+        Then within 120 seconds this script exits zero:
+            """
+            container=$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status wake --json names no container"; exit 1; }
+            screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -t porelo)
+            printf '%s\n' "$screen" | grep -v 'single word PONG' | grep -qw PONG && ! printf '%s\n' "$screen" | grep -qF 'esc to cancel' && exit 0
+            printf 'screen, last lines:\n'; printf '%s\n' "$screen" | grep -v '^ *$' | tail -12
+            exit 1
+            """
+        # What a person has half written stands in the input while the message comes.
+        When I type "half a request, never sent"
         When a script runs "echo 'What is 1234 plus 4321? Reply with the digits only.' | porelo talk tell wake"
         Then it exits zero
         # A note from the person is answered in the agent's own output, never with a message, as its card says: the
@@ -25,6 +38,17 @@ Feature: A mailbox message wakes the composer without interrupting work
             screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo) || { echo "the task's screen could not be read"; exit 1; }
             printf '%s\n' "$screen" | grep -qE '5,?555' && exit 0
             printf 'screen:\n%s\n' "$screen"; exit 1
+            """
+        # The half-written request still stands in the input, once and unsent: a line typed into the console would
+        # have joined it and sent both.
+        Then within 30 seconds this script exits zero:
+            """
+            container=$(porelo task status wake --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["container"])') || { echo "task status wake --json names no container"; exit 1; }
+            screen=$(podman exec --user root "$container" tmux -S /run/porelo-tmux/tmux capture-pane -p -S - -t porelo) || { echo "the task's screen could not be read"; exit 1; }
+            [ "$(printf '%s\n' "$screen" | grep -cF 'half a request, never sent')" -eq 1 ] &&
+              [ "$(printf '%s\n' "$screen" | grep -v '^ *$' | grep -F -B 1 -A 1 'half a request, never sent' | grep -cF '────')" -eq 2 ] && exit 0
+            printf 'screen, last lines:\n'; printf '%s\n' "$screen" | grep -v '^ *$' | tail -25
+            exit 1
             """
         When a script runs "porelo task remove wake --force"
         And a script runs "porelo project remove wake --force"

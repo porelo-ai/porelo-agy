@@ -74,9 +74,15 @@ public final class AgyContainerSetup implements ContainerSetup {
     /** The script that counts the subagents of a task that allows some. */
     static final String COUNT_SCRIPT = "/home/agent/.gemini/config/porelo-subagents.sh";
 
+    /** The script that hands the CLI Porelo's wake line; {@code agy.yaml} names it. */
+    static final String WAKE_SCRIPT = "/home/agent/.gemini/config/porelo-wake.py";
+
+    /** The hook that has the model start the script's waiter, and notes the conversation. */
+    private static final String WAKE_HOOK = "exec python3 -I " + WAKE_SCRIPT + " hook";
+
     private static final ContainerSetupChecks CHECKS = new ContainerSetupChecks("Antigravity CLI");
 
-    private final String noSubagents;
+    private final Map<String, Object> noSubagents;
 
     private final long hookTimeoutSeconds;
 
@@ -92,7 +98,7 @@ public final class AgyContainerSetup implements ContainerSetup {
      */
     public AgyContainerSetup(LimitFactors limits) {
         hookTimeoutSeconds = ContainerSetupChecks.hookTimeoutSeconds(limits);
-        noSubagents = json(noSubagents(hookTimeoutSeconds));
+        noSubagents = noSubagents(hookTimeoutSeconds);
     }
 
     private static String deny(String reason) {
@@ -151,16 +157,28 @@ public final class AgyContainerSetup implements ContainerSetup {
     }
 
     private List<ContainerFile> hooks(int subagents) {
+        final ContainerFile wake =
+                ContainerFile.of(WAKE_SCRIPT, script("agent/agy/porelo-wake.py"));
         return subagents == 0
-                ? List.of(ContainerFile.of(HOOKS, noSubagents))
+                ? List.of(withWake(noSubagents), wake)
                 : List.of(
-                        ContainerFile.of(
-                                HOOKS, json(countedSubagents(subagents, hookTimeoutSeconds))),
-                        ContainerFile.of(COUNT_SCRIPT, countScript()));
+                        withWake(countedSubagents(subagents, hookTimeoutSeconds)),
+                        wake,
+                        ContainerFile.of(COUNT_SCRIPT, script("agent/agy/porelo-subagents.sh")));
     }
 
-    private static String countScript() {
-        final String resource = "agent/agy/porelo-subagents.sh";
+    private ContainerFile withWake(Map<String, Object> hooks) {
+        final List<Map<String, Object>> wake = List.of(handler(WAKE_HOOK, hookTimeoutSeconds));
+        final Map<String, Object> events = new LinkedHashMap<>();
+        events.put("SessionStart", wake);
+        events.put("PreInvocation", wake);
+        events.put("Stop", wake);
+        final Map<String, Object> all = new LinkedHashMap<>(hooks);
+        all.put("wake", events);
+        return ContainerFile.of(HOOKS, json(all));
+    }
+
+    private static String script(String resource) {
         try (final InputStream stream =
                 AgyContainerSetup.class.getClassLoader().getResourceAsStream(resource)) {
             if (stream == null) {

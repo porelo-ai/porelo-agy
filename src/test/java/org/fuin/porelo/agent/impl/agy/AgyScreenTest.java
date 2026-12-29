@@ -39,6 +39,12 @@ class AgyScreenTest {
         assertThat(rest.matches(screen("busy")))
                 .as("a working turn must not receive wake input")
                 .isFalse();
+        assertThat(rest.matches(screen("ready-draft")))
+                .as("with a half-written request it still rests, or no message ever wakes it")
+                .isTrue();
+        assertThat(rest.matches(screen("busy-draft")))
+                .as("a half-written request does not hide that it works")
+                .isFalse();
         assertThat(rest.matches(TRUST)).as("a wake must not confirm workspace trust").isFalse();
         assertThat(rest.matches(QUESTION)).as("a wake must not answer a question dialog").isFalse();
         assertThat(rest.matches("")).as("an absent CLI cannot receive wake input").isFalse();

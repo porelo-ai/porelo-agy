@@ -181,7 +181,7 @@ class AgyContainerSetupTest {
         assertThat(files("", ""))
                 .as("an unbrokered task receives no credential or onboarding files")
                 .extracting(ContainerFile::path)
-                .containsExactly(AgyContainerSetup.HOOKS);
+                .containsExactly(AgyContainerSetup.HOOKS, AgyContainerSetup.WAKE_SCRIPT);
     }
 
     @Test
@@ -189,7 +189,9 @@ class AgyContainerSetupTest {
         final List<ContainerFile> files =
                 files("porelo_pt_secret_token", "http://10.0.2.2:43123", "/workspace/repo");
 
-        assertThat(files).as("settings.json, onboarding.json and the hook are written").hasSize(3);
+        assertThat(files)
+                .as("settings.json, onboarding.json, the hooks and the wake script are written")
+                .hasSize(4);
 
         final ContainerFile settings = files.get(0);
         assertThat(settings.path())
@@ -354,8 +356,8 @@ class AgyContainerSetupTest {
                                         "google-sign-in"));
         assertThat(files)
                 .as(
-                        "the sign-in profile has settings, token, onboarding, post-onboarding state, the sign-in's session and the hook")
-                .hasSize(6);
+                        "the sign-in profile has settings, token, onboarding, post-onboarding state, the sign-in's session, the hooks and the wake script")
+                .hasSize(7);
         final ContainerFile settings = files.get(0);
         assertThat(settings.path())
                 .as("settings stay in the task profile")

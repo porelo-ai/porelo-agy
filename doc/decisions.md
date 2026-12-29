@@ -7,8 +7,9 @@
 | Command grammar | Unattended and resumed turns use the declarative flag builder; turn limits are refused | [Commands](#commands) |
 | Task-local profile | Phantom-only OAuth state and completed onboarding suppress interactive setup | [Profile](#profile) |
 | Terminal state | Measured composer, busy and dialog boundaries gate wake input | [Terminal state](#terminal-state) |
+| Wake | A waiting program in the task hands Porelo's line to `agy agentapi`; nothing is typed | [A wake line is handed over, never typed](#a-wake-line-is-handed-over-never-typed) |
 | Artifact checks | Shared named-pin calls check and record the fetched CLI component; the weekly job follows the release | [Artifact checks](#artifact-checks) |
-| Build boundary | Packages require `porelo >= 0.5.1~snapshot.718`, publish to Artifactory and run acceptance against `GOOGLE_API` | [Build boundary](#build-boundary) |
+| Build boundary | Packages require `porelo >= 0.5.2~snapshot.779`, publish to Artifactory and run acceptance against `GOOGLE_API` | [Build boundary](#build-boundary) |
 | Snapshot repositories | The forge's token goes to the forge's registry alone; what it does not hold comes from an anonymous upstream | [Snapshot repositories](#snapshot-repositories) |
 | Central's rate limit | The suite comes from the build job's cache, a leg asks nothing anew, and a 429 is retried eight times | [An acceptance leg rides out Central's rate limit](#an-acceptance-leg-rides-out-centrals-rate-limit) |
 | Counting subagents | Hooks take a place per running subagent, on the task's model; the record names each start and no end | [Subagents are counted by hooks](#subagents-are-counted-by-hooks) |
@@ -162,12 +163,41 @@ A shell with neither endpoint nor token receives no setup files.
 
 ## Terminal state
 
-The composer footer `? for shortcuts` establishes startup readiness and idle composer state. During
-a working turn the composer remains visible while the footer switches to `esc to cancel`; wake input
-requires `? for shortcuts` and excludes `esc to cancel` together with interactive confirmation or
+The composer footer `? for shortcuts` establishes startup readiness; it goes once a person has typed something. During
+a working turn the composer remains visible while the footer switches to `esc to cancel`; a wake
+requires the composer and excludes `esc to cancel` together with interactive confirmation or
 selection footers (`enter Confirm · esc Exit` and `enter Select · esc Cancel`).
 Waiting rules cover the measured workspace-trust (`enter Confirm · esc Exit`) and question
 (`enter Select · esc Cancel`) footers in the last five lines of the terminal.
+
+## A wake line is handed over, never typed
+
+Porelo wakes an agent at rest with one fixed line. Typed into the console, that line joined whatever a person had
+half written there, and its Enter sent both. So the definition names `session.wake_command`, which Porelo runs in the
+container as the agent's user, and nothing is typed.
+
+**The way in is the CLI's own `agy agentapi send-message`, and only a command the model runs can use it**: the CLI gives
+its address and token to those alone, not to a hook, an MCP server or a command Porelo starts. So a hook has the model start
+`porelo-wake.py wait` once per window; that program detaches and waits on a socket in the agent's home without
+calling the model. Porelo's command gives it the line, and it passes the line on. It ends with its CLI.
+The token stays in its environment and is written nowhere.
+
+**A line counts as handed over only when it goes to the conversation the window shows.** The hook notes the conversation at
+each prompt; the window's own is the one whose presence lock the CLI holds. Where the two differ, as after `/clear`, the
+command fails and nothing is sent, since the CLI would take the line and start no turn. They are compared again after
+sending, so a `/clear` in between, like an answer that comes too late, sends the line a second time rather than losing it.
+
+**So a message waits for the person's next prompt after a start and after `/clear`**: no hook runs before one. A task
+started with an opening text has had its first.
+
+Measured on 1.6.4 with a stand-in for the model: at rest the line starts a turn, a two-line draft stays, at work the
+line is taken in the running turn, and an unattended run is left alone. **The price** is two to three more model
+calls per window and one visible row `Ran (python3 ...)`. It rests on the model running the command it is told to: one that does
+not is asked again at each turn's end, once per turn, and the message waits. After Esc the CLI keeps the cancelled request in its
+history without saying so, so a model may take it up again with the next line, a typed one too.
+
+The script needs `python3` in the task's image, which Porelo installs where the base has a package manager; without it the
+command fails and a message waits for the person.
 
 ## Last message
 
@@ -187,7 +217,7 @@ stateless JSON formatter and container setup, service registration and a null-ma
 The setup and extractor consume only the published agent contract; provider upstreams, headers,
 vault storage and renewal requests remain outside the adapter.
 
-Both packages require `porelo >= 0.5.1~snapshot.718`, the first that speaks Agent 8.1; it carries the `google-sign-in` provider and `cloud-code`
+Both packages require `porelo >= 0.5.2~snapshot.779`, the first that speaks Agent 8.2; it carries the `google-sign-in` provider and `cloud-code`
 dialect alongside API-key URL brokering and structured conversation-ID extraction. CI publishes `porelo-agent-agy`
 (`.deb`, `.rpm` and `.cdx.json`) for x86-64 and arm64, both or neither, to Artifactory using the shared
 curl helper (the agent adapters' copy of porelo's) with

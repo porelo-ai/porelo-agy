@@ -475,7 +475,7 @@ jobs:
         name: Acceptance - ${{ matrix.os }}
         runs-on: ubuntu-24.04
         # The acceptance step's limit and some 20 minutes for the steps around it.
-        timeout-minutes: 65
+        timeout-minutes: 135
         needs: [build, proof, publish]
         # On a push to main the legs install what was published, so without it they would prove the version before.
         # On every forge: GitHub's rents a server, the host's lends a machine of its kind from its pool, told where by
@@ -529,8 +529,8 @@ jobs:
                   ./mvnw -B -q -Pci-tools -s settings.xml dependency:build-classpath \
                       -Dmdep.outputFile=target/cp.txt
             - name: Acceptance on ${{ matrix.os }}
-              # A normal run of the suite takes up to 30 minutes; half again as margin.
-              timeout-minutes: 45
+              # --for ends the tests 45 minutes after their machine is there; the wait for one and what is around them take the rest.
+              timeout-minutes: 115
               env:
                   PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
                   PORELO_MACHINES_API: ${{ secrets.PORELO_MACHINES_API }}
@@ -550,7 +550,7 @@ jobs:
                   export PORELO_E2E_EXPECT_CLI
                   if [ "$PORELO_PUBLISH" = true ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then FROM="--package porelo-agent-agy"; else FROM="--package porelo-agent-agy --candidate candidate"; fi
                   java -cp "$(cat target/cp.txt)" org.fuin.porelo.machines.Main acceptance \
-                      --os "$OS" --kind amd64 $FROM \
+                      --os "$OS" --kind amd64 $FROM --for 45 \
                       --cucumber .
             - name: Delete what this run created
               if: always()

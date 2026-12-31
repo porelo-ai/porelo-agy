@@ -20,16 +20,15 @@ contract.
 - **The extractor reads the consumer sign-in the CLI uses** from `.gemini/antigravity-cli` in the home:
   `antigravity-oauth-token-unified` while `antigravity-oauth-token-unified-session` lies beside it. It collects every OAuth client ID and secret of the installed CLI.
 - **A sign-in of an Antigravity CLI before 1.6.0 is not taken**: where `antigravity-oauth-token` is the one in
-  use, `porelo vault import agy` and `porelo vault login agy` store nothing and say to sign in again with
-  `porelo vault login agy --force`. A task presents every sign-in as the present CLI's, which that one is not.
+  use, `porelo vault login agy` stores nothing and says to sign in again with `porelo vault login agy --force`;
+  `porelo vault import agy` answers the same. A task presents every sign-in as the present CLI's, which that one is not.
 - **Porelo's login tries them with the fresh sign-in** and keeps the pair that renews it, for encrypted
   host-side renewal.
 - **The login wrapper writes `.client-ids` and `.client-secrets` only in the throwaway login container**; it
   writes nothing in a brokered task.
-- **`porelo vault import agy --provider google-sign-in` copies the sign-in the CLI holds** as the
-  `google-sign-in` record, `oauth`, with its end. Porelo never renews an import: the copy shares its refresh
-  token with the CLI's own session, which a renewal would end, so the record keeps neither that token nor a
-  renewal client. Import again, or sign in with `porelo vault login agy`, once it ends.
+- **The sign-in the CLI holds is not copied:** the copy would share its refresh token with the CLI's own session,
+  so it could not be renewed and would end by itself. `porelo vault import agy` stores nothing and names
+  `porelo vault login agy`, which signs in for Porelo itself.
 
 ## Signed-in tasks
 

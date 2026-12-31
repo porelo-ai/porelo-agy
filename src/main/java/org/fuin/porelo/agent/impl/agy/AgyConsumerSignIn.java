@@ -86,11 +86,11 @@ record AgyConsumerSignIn(String access, String refresh, String expiresAt) {
     }
 
     /**
-     * Returns the consumer sign-in a token file holds, exactly as an import takes it.
+     * Returns the consumer sign-in a token file holds, exactly as the extractor reads it.
      *
      * @param bytes The token file's content.
      * @return The sign-in.
-     * @throws AgentException If the file holds no sign-in an import takes; never with its content.
+     * @throws AgentException If the file holds no sign-in of this form; never with its content.
      */
     static AgyConsumerSignIn parse(byte[] bytes) {
         final Map<?, ?> root = object(new String(bytes, StandardCharsets.UTF_8));

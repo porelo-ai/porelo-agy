@@ -28,9 +28,9 @@ import org.jspecify.annotations.Nullable;
  * exactly when the extractor's own rule takes it. It runs no command, reaches no network and reads
  * no environment.
  *
- * <p>An import also needs the OAuth clients the sign-in may have been granted to, which the
- * extractor takes from the installed CLI. This never reads that binary: whether the CLI pinned on
- * the host holds the client is the host's question, so carriable answers for the token file alone.
+ * <p>A login also needs the OAuth clients the sign-in may have been granted to, which the extractor
+ * takes from the installed CLI. This never reads that binary: whether the CLI pinned on the host
+ * holds the client is the host's question, so carriable answers for the token file alone.
  */
 final class AgyFindings implements Finder {
 

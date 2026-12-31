@@ -1,15 +1,13 @@
 @credential
-Feature: An imported Google sign-in is kept as the provider's record and never renewed
+Feature: A Google sign-in is not taken over from Antigravity CLI
 
-  # Porelo copies the consumer sign-in Antigravity CLI keeps after its own login into the vault, as a record at the
-  # google-sign-in instance. The copy shares its refresh token with the sign-in the CLI still uses, so Porelo keeps
-  # neither that token nor a renewal client: a rotated refresh token would end the person's session in the CLI.
-  # Stand-in values only; no real provider is reached with them.
+  # A copy of the consumer sign-in Antigravity CLI holds shares its refresh token with the CLI's own session, so it
+  # could not be renewed and would end by itself. Porelo refuses it and names its own sign-in. Stand-in values only;
+  # no real provider is reached with them.
 
   @slow
-  Scenario: an imported Google sign-in is kept without what renews it, and a task never holds it
-    # A refresh token kept by Porelo would let a renewal end the person's own session, and a copied token inside a
-    # task could be spent or stolen there.
+  Scenario: a Google sign-in is not taken over, and a task never holds one stored by a sign-in
+    # A copy would end in the middle of work, and a token inside a task could be spent or stolen there.
     Given the suite runs as an unprivileged user
     And a vault of this scenario's own, unlocked with the passphrase "scenario-vault-passphrase"
     And a project called "imported" of class "guarded" with a file in it
@@ -21,35 +19,74 @@ Feature: An imported Google sign-in is kept as the provider's record and never r
       # The client lists the installed CLI would yield, as stand-ins of their shape; no CLI is installed on the host.
       printf '123456789012-%s.apps.googleusercontent.com\n' "$(printf 'a%.0s' $(seq 32))" > "$dir/.client-ids"
       printf 'GOC''SPX-%s\n' "$(printf 'c%.0s' $(seq 28))" > "$dir/.client-secrets"
-      # The form of a CLI before 1.6.0 is refused; the same sign-in in the present form is then taken.
+      # The form of a CLI before 1.6.0 is refused by the adapter; the same sign-in in the present form by Porelo.
       porelo vault import agy --config-dir "$dir" --provider google-sign-in; echo "older exit $?"
       echo "older stored $(porelo credentials list --json | grep -c google-sign-in)"
       mv "$dir/antigravity-oauth-token" "$dir/antigravity-oauth-token-unified"
       : > "$dir/antigravity-oauth-token-unified-session"
       chmod 600 "$dir/antigravity-oauth-token-unified"
-      porelo vault import agy --config-dir "$dir" --provider google-sign-in; echo "exit $?"
-      rm -r "$dir"
-      porelo credentials list --json | python3 -c 'import json, sys; text = sys.stdin.read(); print(text); [print("record", e["name"], e["type"], e.get("for", {}).get("adapter", "-")) for e in json.loads(text)]'
+      before=$(porelo credentials list --json) || exit 1
+      code=0; said=$(porelo vault import agy --config-dir "$dir" --provider google-sign-in 2>&1) || code=$?
+      # Joined to one line, so a fold in the refusal does not matter.
+      echo "import exit $code: $(printf %s "$said" | tr -s '[:space:]' ' ')"
+      after=$(porelo credentials list --json) || exit 1
+      [ "$after" = "$before" ] && echo "the import stored nothing" || echo "the import stored a record"
       """
     Then it exits zero
-    And its output contains "exit 0"
     And its output contains "comes from an older Antigravity CLI"
     And its output does not contain "older exit 0"
     And its output has a line matching "older stored 0"
-    And its output contains "is not renewed and ends when its token does"
-    And its output has a line matching "record google-sign-in-oauth oauth google-sign-in"
+    And its output contains "the import stored nothing"
+    # The older CLI's refusal names a login too, so this one is told by its reason and by what only the other says.
+    And its output has a line matching "import exit [1-9][0-9]*: (?!.*(older Antigravity CLI|--force))(?=.*cannot be renewed)(?=.*porelo vault login agy).*"
     And its output does not contain "stand-in-access-token"
     And its output does not contain "stand-in-refresh-token"
     And its output does not contain "oauth2.googleapis.com"
     And its output does not contain "apps.googleusercontent.com"
     And its output does not contain "SPX-"
+    # The login tries the CLI's OAuth clients once, so something has to answer it; the script ends the stand-in.
+    When a script runs:
+      """
+      dir="$PORELO_VAULT.agy-import"
+      cat > "$dir/token.py" <<'PY'
+      import http.server, json, pathlib, sys
+
+      class Token(http.server.BaseHTTPRequestHandler):
+          def do_POST(self):
+              self.rfile.read(int(self.headers.get("content-length") or 0))
+              body = json.dumps({"access_token": "stand-in-renewed-token", "expires_in": 86400, "token_type": "Bearer"}).encode()
+              self.send_response(200)
+              self.send_header("content-type", "application/json")
+              self.send_header("content-length", str(len(body)))
+              self.end_headers()
+              self.wfile.write(body)
+
+          def log_message(self, *args):
+              pass
+
+      server = http.server.HTTPServer(("127.0.0.1", 0), Token)
+      pathlib.Path(sys.argv[1]).write_text(str(server.server_port))
+      server.serve_forever()
+      PY
+      timeout 120 python3 -I "$dir/token.py" "$dir/port" > /dev/null 2>&1 &
+      server=$!
+      trap 'kill "$server"; rm -r "$dir"' EXIT
+      for _ in $(seq 100); do [ -s "$dir/port" ] && break; sleep 0.1; done
+      porelo vault login agy --credentials-from "$dir" --token-url "http://127.0.0.1:$(cat "$dir/port")/token"; echo "login exit $?"
+      porelo credentials list --json | python3 -c 'import json, sys; text = sys.stdin.read(); print(text); [print("record", e["name"], e["type"], e.get("for", {}).get("adapter", "-")) for e in json.loads(text)]'
+      """
+    Then its output contains "login exit 0"
+    And its output has a line matching "record google-sign-in-oauth oauth google-sign-in"
+    And its output does not contain "stand-in-access-token"
+    And its output does not contain "stand-in-refresh-token"
+    And its output does not contain "stand-in-renewed-token"
     When a task is started in "imported" for the "agy" agent through "google-sign-in" and left running
     # The stand-in is refused upstream; what counts is that the broker lent the record and the task never saw it.
     And the task's container runs:
       """
       timeout 120 agy --output-format stream-json --dangerously-skip-permissions -p "Reply with the single word PORELOLIVE and nothing else." >/dev/null 2>&1
-      env | grep -q -e 'stand-in-access-token' -e 'stand-in-refresh-token'; environment=$?
-      grep -rq -e 'stand-in-access-token' -e 'stand-in-refresh-token' "$HOME"; home=$?
+      env | grep -q -e 'stand-in-access-token' -e 'stand-in-refresh-token' -e 'stand-in-renewed-token'; environment=$?
+      grep -rq -e 'stand-in-access-token' -e 'stand-in-refresh-token' -e 'stand-in-renewed-token' "$HOME"; home=$?
       case "$environment $home" in "1 1") echo "no stand-in in the task" ;; 0*|*0) echo "a stand-in is in the task" ;; *) echo "the task could not be searched: environment $environment, home $home" ;; esac
       """
     Then its output contains "no stand-in in the task"
@@ -148,14 +185,20 @@ Feature: An imported Google sign-in is kept as the provider's record and never r
       podman run --timeout 280 --rm --log-driver none --network none --user root $hosts -v "$dir:/out:Z" --entrypoint python3 "$image" -I /out/sign-in.py || { echo "the CLI's own sign-in failed"; rm -r "$dir"; exit 1; }
       printf '123456789012-%s.apps.googleusercontent.com\n' "$(printf 'a%.0s' $(seq 32))" > "$dir/config/.client-ids"
       printf 'GOC''SPX-%s\n' "$(printf 'c%.0s' $(seq 28))" > "$dir/config/.client-secrets"
-      porelo vault import agy --config-dir "$dir/config" --provider google-sign-in; echo "exit $?"
+      before=$(porelo credentials list --json) || exit 1
+      code=0; said=$(porelo vault import agy --config-dir "$dir/config" --provider google-sign-in 2>&1) || code=$?
+      # Joined to one line, so a fold in the refusal does not matter.
+      echo "import exit $code: $(printf %s "$said" | tr -s '[:space:]' ' ')"
+      after=$(porelo credentials list --json) || exit 1
+      [ "$after" = "$before" ] && echo "the import stored nothing" || echo "the import stored a record"
       rm -r "$dir"
       """
     Then it exits zero
     And its output contains "the CLI signed in"
-    And its output contains "exit 0"
-    # The length of the token the stand-in gave to the CLI, which is not that of the hand-written one.
-    And its output contains "(oauth, 25 characters)"
+    # Porelo gives this reason only once the adapter has read the sign-in, so it proves the CLI's file was read.
+    And its output has a line matching "import exit [1-9][0-9]*: (?!.*(older Antigravity CLI|--force))(?=.*cannot be renewed)(?=.*porelo vault login agy).*"
+    And its output contains "the import stored nothing"
     And its output does not contain "access-token-from-the-cli"
+    And its output does not contain "refresh-token-from-the-cli"
     When a script runs "porelo project remove imported --force"
     Then it exits zero

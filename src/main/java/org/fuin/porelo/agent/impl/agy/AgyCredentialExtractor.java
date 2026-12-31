@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * on the host can pick the client the sign-in was granted to.
  */
 public final class AgyCredentialExtractor implements CredentialExtractor {
-    /** The credential kind yielded by the consumer sign-in import. */
+    /** The credential kind yielded by the consumer sign-in. */
     static final String OAUTH = "oauth";
 
     // Agreed with porelo's login, which tries each id with each secret; local until agents/api has

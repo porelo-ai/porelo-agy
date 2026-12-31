@@ -26,7 +26,8 @@ because the CLI appends the dialect path itself. API keys use `GEMINI_API_KEY`; 
 explicit API-key choice.
 
 A sign-in of an Antigravity CLI before 1.6.0, in `antigravity-oauth-token`, is refused with a line that says
-to sign in again, and found but not offered for import. The adapter is not told at a task's start which form a
+to sign in again, and found but reported as one the adapter cannot read. No Google sign-in is taken over by
+`porelo vault import`, whichever form it has. The adapter is not told at a task's start which form a
 stored sign-in has and gives every task the present CLI's, so the older one would be presented to Google as
 something it is not. **Accepted risk:** a record stored from the older form before that refusal is still given
 out so, until its owner signs in again; closing it needs Porelo to pass the form on.

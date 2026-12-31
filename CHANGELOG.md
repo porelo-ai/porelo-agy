@@ -35,7 +35,7 @@
 - The adapter tells Porelo when Google's quota for agy is exhausted and when it resets, from Google's own error details; a rate limit or any other error tells it nothing.
 - The adapter reads its task's usage from the provider's answers Porelo's broker saw, with porelo-agent-wire, and declares which requests generate, so Porelo itself reads no provider's format.
 - Asked for the provider `google-sign-in`, the adapter answers the sign-in named so, as Porelo's listing of what can be carried to a host asks, and asked for any other provider it answers nothing.
-- The adapter says what it finds of Antigravity CLI on the person's machine: its configuration and the consumer sign-in in its token file, with the provider, the kind, when the access token expires and when the file last changed, and whether an import takes it to carry to a host, never a value.
+- The adapter says what it finds of Antigravity CLI on the person's machine: its configuration and the consumer sign-in in its token file, with the provider, the kind, when the access token expires and when the file last changed, never a value.
 - A finished unattended run answers what it replied, `session.waiting.last_message` over the
   successful result record's `result.response`; Antigravity CLI 1.4.5 holds whole text for sure
   only there, so the answer is every reply of the run joined, ending in the last.
@@ -71,9 +71,9 @@
 
 - A message that wakes Antigravity CLI no longer joins and sends what a person has half written in its input: a small program the CLI starts in the task once per window hands the line over instead of having it typed. After a start and after `/clear` a message now waits for the person's next prompt.
 - In a task that allows subagents, a tool that stays denied, such as `define_subagent`, is refused with a reason that says so and names `invoke_subagent`; before, the agent read that the task allows no subagents, and could give up on starting any.
-- A Google sign-in made with Antigravity CLI 1.6.0 is kept: `porelo vault login agy` and `porelo vault import agy` read the file that CLI writes it to; before, a login that had gone through ended with nothing stored.
+- A Google sign-in made with Antigravity CLI 1.6.0 is kept: `porelo vault login agy` reads the file that CLI writes it to; before, a login that had gone through ended with nothing stored.
 - A task signed in with Google gets the sign-in in the form Antigravity CLI 1.6.0 writes itself, still with the phantom token alone, so the CLI tells Google which kind of account signed in.
-- A Google sign-in made with an Antigravity CLI before 1.6.0 is refused, with a line that says to sign in again, and no longer offered for import, since a task would present it to Google as the newer kind.
+- A Google sign-in made with an Antigravity CLI before 1.6.0 is refused, with a line that says to sign in again, since a task would present it to Google as the newer kind.
 - The definition no longer names a flag for verbose output, which Antigravity CLI does not know, so an unattended run asked for it starts instead of ending with exit code 2.
 - A Google sign-in renews on the host: the login hands Porelo every OAuth client id and secret the
   installed CLI holds, each id whole, so Porelo picks the pair the sign-in was granted to. Before,

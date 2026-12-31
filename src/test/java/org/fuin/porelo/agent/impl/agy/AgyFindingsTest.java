@@ -91,7 +91,7 @@ class AgyFindingsTest {
                 .isInstanceOf(AgentException.class);
     }
 
-    // Prevents a sign-in an import takes from going unoffered, or offered without its provider.
+    // Prevents a sign-in the extractor reads from going unreported, or without its provider.
     @Test
     void aConsumerSignInIsCarriableToTheGoogleSignInProvider() throws IOException {
         token(login(SECRET, SECRET, EXPIRY));

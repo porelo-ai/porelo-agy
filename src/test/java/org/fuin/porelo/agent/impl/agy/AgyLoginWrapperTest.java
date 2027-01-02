@@ -149,6 +149,44 @@ class AgyLoginWrapperTest {
         }
     }
 
+    // Harm: the update job passes a release by the host's patterns, and the login's find nothing.
+    @Test
+    void theLoginCollectsWhatTheHostFindsInTheSameBinary() throws Exception {
+        final Path wrapper = installWrapper();
+        final String idEnd = ".apps.google" + "usercontent.com";
+        final String secretStart = "GOC" + "SPX-";
+        Files.writeString(
+                directory.resolve("agent/.local/bin/antigravity"),
+                String.join(
+                        "\n# ",
+                        "#!/bin/sh",
+                        // The bounds of each part, one value inside and one outside of each.
+                        "1-" + "a".repeat(16) + idEnd,
+                        "2".repeat(20) + "-" + "b".repeat(64) + idEnd,
+                        "3-" + "c".repeat(15) + idEnd,
+                        "4-" + "d".repeat(65) + idEnd,
+                        "5-" + "E".repeat(32) + idEnd,
+                        "6-" + "f".repeat(32) + idEnd.replace('.', 'x'),
+                        secretStart + "aZ09_-" + "g".repeat(22),
+                        secretStart + "h".repeat(27),
+                        secretStart + "i".repeat(40),
+                        secretStart + "j".repeat(27) + "!",
+                        "\nprintf '%s\\n' \"$@\"\n"));
+        run(wrapper, "", "");
+        final Path config = directory.resolve("agent/.gemini/antigravity-cli");
+        final AgyOAuthClientScanner.Clients host =
+                new AgyOAuthClientScanner(directory.resolve("agent/.local/bin/antigravity"))
+                        .scan(Files.createDirectory(directory.resolve("none-collected")));
+        assertThat(host.ids().lines()).as("the host finds the two IDs in bounds").hasSize(2);
+        assertThat(host.secrets().lines()).as("the host finds both secrets").hasSize(2);
+        assertThat(Files.readString(config.resolve(".client-ids")).lines())
+                .as("the login's pattern finds the client IDs the host's finds")
+                .containsExactlyElementsOf(host.ids().lines().toList());
+        assertThat(Files.readString(config.resolve(".client-secrets")).lines())
+                .as("the login's pattern finds the client secrets the host's finds")
+                .containsExactlyElementsOf(host.secrets().lines().toList());
+    }
+
     private Path installWrapper() throws Exception {
         final Path bin = Files.createDirectories(directory.resolve("agent/.local/bin"));
         final Path cli =

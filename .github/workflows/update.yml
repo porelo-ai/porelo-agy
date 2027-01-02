@@ -156,6 +156,32 @@ jobs:
                   java -cp "$(cat target/cp.txt)" org.fuin.porelo.release.Main check-pin --pin agy-amd64 \
                       || echo "STOP=the pinned version and digest disagree" >> "$GITHUB_ENV"
 
+            # The legs sign in with an API key, so they pass on a release no person can sign in to. Both builds are
+            # read, never started, and only here: no other job changes the pin.
+            - name: The release holds the OAuth clients a sign-in collects
+              if: steps.plan.outputs.proceed == 'yes' && !env.STOP
+              env:
+                  PORELO_PACKAGES_READ_TOKEN: ${{ secrets.PORELO_PACKAGES_READ_TOKEN }}
+                  PORELO_PINNED_GITHUB_TOKEN: ${{ github.server_url == 'https://github.com' && github.token || '' }}
+              run: |
+                  set -eu
+                  clis="$(mktemp -d)"
+                  # A bash of its own: its -e holds here, where a condition would switch the step's off.
+                  if ! CLIS="$clis" bash -euo pipefail -c '
+                      . .github/actions/porelo-fetch/pinned.sh
+                      pin() { sed -n "s|^ *<agent.cli.$1>\(.*\)</agent.cli.$1>\$|\1|p" pom.xml; }
+                      for arch in linux-x64 linux-arm64; do
+                          pinned_fetch "$(pin "$arch.url")" "$(pin "$arch.sha256")" "$CLIS/$arch.tar.gz"
+                          mkdir "$CLIS/$arch"
+                          tar -xzf "$CLIS/$arch.tar.gz" -C "$CLIS/$arch" --no-same-owner antigravity
+                      done'; then
+                      echo "STOP=the release could not be downloaded and unpacked as pinned" >> "$GITHUB_ENV"
+                  elif ! ./mvnw -B -s settings.xml test -Dtest=SignInClientsCheck \
+                      "-Dagy.cli=$clis/linux-x64/antigravity,$clis/linux-arm64/antigravity"; then
+                      echo "STOP=the OAuth clients a sign-in collects were not found in the release, or the check could not run" >> "$GITHUB_ENV"
+                  fi
+                  rm -rf "$clis"
+
             # Not -DskipTests: that also skips NativeProtocolCheck and check-linkage, the checks that need the binary.
             - name: Native binary and packages
               env:
@@ -375,7 +401,8 @@ jobs:
                             echo "</details>"
                         fi
                     else
-                        echo "**Green.** Unit suite, the pin check against the digest GitHub publishes, both"
+                        echo "**Green.** Unit suite, the pin check against the digest GitHub publishes, the OAuth"
+                        echo "clients a sign-in collects, found in the CLI of both architectures, both"
                         echo "packages, an unchanged third-party component set, and the acceptance suites"
                         echo "on Ubuntu and Fedora against these packages rather than the published ones. All on x86-64;"
                         echo "this request's Build builds and installs the arm64 packages."

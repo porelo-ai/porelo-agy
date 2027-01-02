@@ -100,9 +100,15 @@ GitHub publishes for `agy_cli_linux_x64.tar.gz` and `agy_cli_linux_arm64.tar.gz`
 proposes it in a pull request only after the unit suite, the pin check, the packages, the bill comparison and both
 acceptance legs on the candidate packages, all on x86-64; the request's Build covers arm64. It stops, opens a request
 that says why and merges nothing when a gate fails, the key `GOOGLE_API` is empty, the major version moved or upstream
-points below the pin. A week with nothing to take still checks the pinned digest. No gate checks that a new release
-still holds the OAuth client IDs and secrets the login wrapper collects: the legs sign in with an API key, so a
-release that moves them passes.
+points below the pin. A week with nothing to take still checks the pinned digest.
+
+**The same job checks that a release still holds the OAuth clients a sign-in collects.** The legs sign in with an API
+key, so a release that moved the client IDs or secrets would pass them and sign nobody in. The job downloads the
+release for both architectures, each checked against its pinned digest, and `SignInClientsCheck` searches both with
+the host's patterns, `AgyOAuthClientScanner`'s; it reads the programs, never starts them, and prints how many clients
+it found, never a value. The login itself searches with two `grep` patterns in `agy.yaml`, and
+`AgyLoginWrapperTest` holds both pairs to find the same clients in one file. No Build downloads the CLI for this,
+since only the update job changes the pin.
 
 An update merges itself once it is green. The run opens its request with a one-hour token of the GitHub App
 `porelo-update`, so the request's Build runs, and sets it to merge; GitHub squashes it onto `main` when the checks
